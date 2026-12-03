@@ -9,13 +9,45 @@ import { useUI } from '../../context/UIContext.jsx';
 import { filtrarEstudiantes, registroActivo, segunEstado } from '../../utils/registros.js';
 import { CALIFICACION_MAXIMA, CALIFICACION_MINIMA, ajustarCalificacion, calificacionValida } from '../../utils/evaluaciones.js';
 import { cuatrimestresDe, nombreCuatrimestre } from '../../utils/planEstudios.js';
-import { acreditadasFuera } from '../../utils/kardex.js';
+import { acreditadasFuera, pendientesKardex } from '../../utils/kardex.js';
 import '../../styles/widgets/FormularioKardex.css';
 
 const VACIO = { cuatrimestre: 1, materia: '', calificacion: '', observaciones: '' };
 
 function igual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
+}
+
+function Pendientes({ materias, registradas, actual, onElegir }) {
+  const [abierto, setAbierto] = useState(false);
+  const grupos = pendientesKardex(materias, registradas);
+  const total = grupos.reduce((n, g) => n + g.materias.length, 0);
+
+  return (
+    <div className="widget-formulario-kardex-pendientes">
+      <button type="button" className="widget-formulario-kardex-pendientes-toggle" onClick={() => setAbierto((a) => !a)}>
+        <i className={abierto ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} aria-hidden="true"></i>
+        Materias pendientes ({total})
+      </button>
+      {abierto && (total === 0 ? (
+        <p className="widget-formulario-kardex-vacio">Todas las materias registradas.</p>
+      ) : grupos.map((g) => (
+        <div key={g.numero} className="widget-formulario-kardex-pendientes-grupo">
+          <div className="widget-formulario-kardex-pendientes-cuatri">
+            {nombreCuatrimestre(g.numero)} <span>faltan {g.materias.length} de {g.total}</span>
+          </div>
+          <ul className="widget-formulario-kardex-lista">
+            {g.materias.map((m) => (
+              <li key={m.id} className={`widget-formulario-kardex-seleccionable${m.id === actual ? ' widget-formulario-kardex-editando' : ''}`} onClick={() => onElegir(m)}>
+                <span className="widget-formulario-kardex-clave">{m.clave}</span>
+                <span className="widget-formulario-kardex-materia">{m.nombre}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )))}
+    </div>
+  );
 }
 
 function Captura({ alumno, materias, registro }) {
@@ -125,6 +157,14 @@ function Captura({ alumno, materias, registro }) {
       puedeConfirmar={puedeConfirmar}
       onCancelar={cancelar}
       onConfirmar={confirmar}
+      debajo={editandoId ? null : (
+        <Pendientes
+          materias={materias}
+          registradas={registradas}
+          actual={form.materia}
+          onElegir={(m) => { cambiar({ cuatrimestre: m.cuatrimestre, materia: m.id }); enfocar(); }}
+        />
+      )}
     >
       {editandoId && <p className="widget-formulario-kardex-aviso">Editando {nombreDe(form.materia)}</p>}
       <CampoFormulario etiqueta="Cuatrimestre" requerido medio>

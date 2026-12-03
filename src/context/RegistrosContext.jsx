@@ -1,5 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import * as api from '../services/api.js';
+import { useAuth } from './AuthContext.jsx';
 import { guardarCache, obtenerCache, guardarBorrador, obtenerBorrador, eliminarBorrador } from '../services/SesionIndexedDB.js';
 
 const RECURSOS = {
@@ -21,6 +22,8 @@ const AFECTAN_CICLOS = ['grupos', 'personal'];
 const CLAVES = Object.keys(RECURSOS);
 const VACIOS = { catalogos: {}, plantel: null, grupos: [], personal: [], estudiantes: [], ciclos: [], evaluaciones: [], reportes: [], inscripciones: [], calificacionesKardex: [], kardex: [], cursos: [], menciones: [] };
 
+const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sugeridas: [], bitacora: null };
+
 const RegistrosContext = createContext(null);
 
 function conSincronizacion(recurso, valor) {
@@ -39,6 +42,10 @@ export function RegistrosProvider({ children }) {
   const datosRef = useRef(VACIOS);
   const [cicloElegidoId, setCicloElegidoId] = useState(null);
   const [cambios, setCambios] = useState(0);
+  const { cuentaActiva } = useAuth();
+  const [plan, setPlan] = useState(PLAN_VACIO);
+  const [cargaPlan, setCargaPlan] = useState({ cargando: false, error: null });
+  const cicloPlanRef = useRef(null);
 
   function fijar(recurso, valor) {
     datosRef.current = { ...datosRef.current, [recurso]: valor };
@@ -205,6 +212,7 @@ export function RegistrosProvider({ children }) {
       guardarCache('evaluaciones', valor).catch(() => {});
       recargar('kardex');
       recargar('cursos');
+      recargarPlan();
       return evaluacion;
     } catch (e) {
       if (e?.codigo === 'CONFLICTO' || e?.codigo === 'NO_ENCONTRADO') recargar('evaluaciones');
@@ -228,6 +236,38 @@ export function RegistrosProvider({ children }) {
     }
   }
 
+  async function recargarPlan() {
+    const cicloId = cicloPlanRef.current;
+    if (!cicloId) {
+      setPlan(PLAN_VACIO);
+      return;
+    }
+    setCargaPlan({ cargando: true, error: null });
+    try {
+      const valor = await api.listarPlanTrabajo(cicloId);
+      if (cicloPlanRef.current === cicloId) setPlan(valor);
+      setCargaPlan({ cargando: false, error: null });
+    } catch (e) {
+      setPlan(PLAN_VACIO);
+      setCargaPlan({ cargando: false, error: errorVisible(e) });
+    }
+  }
+
+  async function operarPlan(operacion) {
+    try {
+      const resultado = await operacion(cicloPlanRef.current);
+      await recargarPlan();
+      return resultado;
+    } catch (e) {
+      if (e?.codigo === 'CONFLICTO' || e?.codigo === 'NO_ENCONTRADO') recargarPlan();
+      throw e;
+    }
+  }
+
+  function versionCriterios(docenteId, alcance) {
+    return plan.criterios.find((f) => f.docenteId === docenteId && f.alcance === alcance)?.version ?? null;
+  }
+
   async function eliminar(recurso, id) {
     await RECURSOS[recurso].eliminar(id);
     const valor = datosRef.current[recurso].filter((r) => r.id !== id);
@@ -248,7 +288,20 @@ export function RegistrosProvider({ children }) {
     ?? ciclos[0]
     ?? null;
 
+  const cicloPlanId = cuentaActiva ? cicloActivo?.id ?? null : null;
+  cicloPlanRef.current = cicloPlanId;
+  useEffect(() => {
+    recargarPlan();
+  }, [cicloPlanId, cuentaActiva?.usuario]);
+
   const value = {
+    PLAN_TRABAJO: plan,
+    CARGA_PLAN: cargaPlan,
+    ESTATUS_ENTREGA: catalogos.estatusEntrega || [],
+    REGLAS_PLAN_TRABAJO: catalogos.reglasPlanTrabajo || [],
+    guardarCriterios: (docenteId, alcance, criterios) => operarPlan(() => api.guardarCriterios(docenteId, alcance, versionCriterios(docenteId, alcance), criterios)),
+    eliminarExcepcionCriterios: (docenteId, alcance) => operarPlan(() => api.eliminarExcepcionCriterios(docenteId, alcance)),
+    registrarEntregas: (datos) => operarPlan((cicloId) => api.registrarEntregas(cicloId, datos)),
     GENEROS: catalogos.generos || [],
     ROLES: catalogos.roles || [],
     MENCIONES: datos.menciones,

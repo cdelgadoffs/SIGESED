@@ -17,6 +17,16 @@ export function acreditadasFuera(kardex, cicloId) {
     .map((m) => m.materia));
 }
 
+export function pendientesKardex(materias, registradas) {
+  const numeros = [...new Set(materias.map((m) => m.cuatrimestre))].sort((a, b) => a - b);
+  return numeros
+    .map((numero) => {
+      const del = materias.filter((m) => m.cuatrimestre === numero);
+      return { numero, total: del.length, materias: del.filter((m) => !registradas.has(m.id)) };
+    })
+    .filter((g) => g.materias.length > 0);
+}
+
 export function observacionKardex(m) {
   return m.calificacion !== null && m.calificacion < CALIFICACION_APROBATORIA ? [OBSERVACION_REPROBADA, m.observaciones].filter(Boolean).join(' · ') : m.observaciones;
 }
@@ -138,4 +148,37 @@ export function documentoKardex({
     <div class="pie"><span>${escapar(fecha)}</span><span>${escapar(institucion)}</span></div>
   </div>
   </body></html>`;
+}
+
+export function documentoPendientesKardex({ titulo, alumno, matricula, grupo, programa, institucion, plantel, grupos, total, fecha, logoIzquierdo }) {
+  const bloques = grupos.map((g) => `
+    <section><h2>${escapar(nombreCuatrimestre(g.numero))}<span>Faltan ${g.materias.length} de ${g.total}</span></h2>
+    <table><tbody>${g.materias.map((m) => `<tr><td class="clave">${escapar(m.clave)}</td><td>${escapar(m.nombre)}</td><td class="casilla"></td></tr>`).join('')}</tbody></table></section>`).join('');
+  return `<!DOCTYPE html><html lang="es"><head><meta charset="UTF-8"><title>${escapar(titulo)}</title><style>
+@page { size: letter; margin: 1.5cm; }
+* { box-sizing: border-box; margin: 0; padding: 0; }
+body { font-family: Arial, Helvetica, sans-serif; color: #1a1a1a; font-size: 12px; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.encabezado { display: flex; align-items: center; gap: 16px; padding-bottom: 10px; border-bottom: 2px solid #0b2a5b; }
+.encabezado img { width: 64px; height: 64px; object-fit: contain; }
+.encabezado h1 { font-size: 17px; letter-spacing: 0.08em; color: #0b2a5b; }
+.encabezado .institucion { margin-top: 3px; font-size: 11px; color: #6b7280; text-transform: uppercase; letter-spacing: 0.05em; }
+.datos { display: flex; flex-wrap: wrap; gap: 6px 22px; margin: 12px 0 14px; }
+.datos span { color: #6b7280; margin-right: 4px; }
+.resumen { margin-bottom: 12px; padding: 7px 10px; border-radius: 4px; background: #eef3fb; color: #0b2a5b; font-weight: 700; }
+section { break-inside: avoid; margin-bottom: 12px; }
+h2 { display: flex; justify-content: space-between; font-size: 12.5px; padding: 5px 8px; background: #0b2a5b; color: #fff; border-radius: 3px 3px 0 0; }
+h2 span { font-weight: 400; font-size: 11px; }
+table { width: 100%; border-collapse: collapse; }
+td { padding: 5px 8px; border-bottom: 1px solid #e5e7eb; }
+td.clave { width: 60px; color: #1a56db; font-weight: 700; }
+td.casilla { width: 26px; }
+td.casilla::after { content: ''; display: block; width: 12px; height: 12px; border: 1px solid #9ca3af; border-radius: 2px; }
+.pie { margin-top: 16px; font-size: 10px; color: #6b7280; text-align: right; }
+</style></head><body>
+<div class="encabezado"><img src="${logoIzquierdo}" alt=""><div><h1>MATERIAS PENDIENTES DE REGISTRO EN KÁRDEX</h1><div class="institucion">${escapar([institucion, plantel].filter(Boolean).join(' · '))}</div></div></div>
+<div class="datos"><div><span>Estudiante</span><strong>${escapar(alumno)}</strong></div><div><span>Matrícula</span><strong>${escapar(matricula)}</strong></div><div><span>Grupo</span><strong>${escapar(grupo || '—')}</strong></div><div><span>Programa</span><strong>${escapar(programa || '—')}</strong></div></div>
+<div class="resumen">${total ? `${total} materia${total === 1 ? '' : 's'} pendiente${total === 1 ? '' : 's'}` : 'Todas las materias registradas'}</div>
+${bloques}
+<div class="pie">Emitido el ${escapar(fecha)}</div>
+</body></html>`;
 }

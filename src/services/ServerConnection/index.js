@@ -54,3 +54,7 @@ export const iniciarSesionGoogle = () => noImplementado();
 export const cerrarSesion = () => noImplementado();
 export const exportarRespaldo = () => noImplementado();
 export const restaurarRespaldo = () => noImplementado();
+export const listarPlanTrabajo = () => noImplementado();
+export const guardarCriterios = () => noImplementado();
+export const eliminarExcepcionCriterios = () => noImplementado();
+export const registrarEntregas = () => noImplementado();

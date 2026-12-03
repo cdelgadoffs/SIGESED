@@ -70,7 +70,7 @@ export function esSuperusuario() {
 
 export function exigirRol(rol, mensaje) {
   if (!sesion) throw new ApiError('NO_AUTORIZADO', 'Inicia sesión para continuar.');
-  if (!sesion.roles.includes(rol)) throw new ApiError('PERMISO_DENEGADO', mensaje);
+  if (![].concat(rol).some((r) => sesion.roles.includes(r))) throw new ApiError('PERMISO_DENEGADO', mensaje);
 }
 
 function permisosPorRol(roles, rolesCatalogo) {
@@ -152,6 +152,14 @@ export function alcanceEscritura(modulo) {
   if (nivel >= NIVELES.editar) return 'todo';
   if (nivel >= NIVELES.propio) return 'propio';
   throw new ApiError('PERMISO_DENEGADO', 'Tu rol no permite modificar este módulo.');
+}
+
+export function alcanceLectura(modulo) {
+  if (!sesion) throw new ApiError('NO_AUTORIZADO', 'Inicia sesión para continuar.');
+  const nivel = nivelEn(sesion.permisosPorRol ?? {}, modulo);
+  if (nivel === NIVELES.propio) return 'propio';
+  if (nivel >= NIVELES.ver) return 'todo';
+  throw new ApiError('PERMISO_DENEGADO', 'Tu rol no permite consultar este módulo.');
 }
 
 export function calificacionesDelDocente(nuevas, anteriores, propias) {
@@ -595,6 +603,7 @@ export function prepararEvaluacion(datos, permitidas) {
   if (!Array.isArray(calificaciones) || calificaciones.length === 0) throw falla('Asigna al menos una materia con su calificación.');
   const delPrograma = permitidas;
   const porMateria = new Map();
+  const motivos = new Map();
   calificaciones.forEach((c) => {
     if (!c || typeof c.materia !== 'string') throw falla('Cada calificación debe indicar su materia.');
     if (!delPrograma.some((m) => m.id === c.materia)) throw falla('Alguna materia no está inscrita por el grupo del estudiante en este ciclo.');
@@ -603,12 +612,14 @@ export function prepararEvaluacion(datos, permitidas) {
       throw falla(`Las calificaciones deben ser enteros del ${CALIFICACION_MINIMA} al ${CALIFICACION_MAXIMA}.`);
     }
     porMateria.set(c.materia, c.calificacion);
+    if (c.motivo !== undefined && typeof c.motivo !== 'string') throw falla('El motivo debe ser texto.');
+    motivos.set(c.materia, (c.motivo ?? '').trim());
   });
   if (typeof observaciones !== 'string') throw falla('Las observaciones deben ser texto.');
   const texto = observaciones.trim();
   if (texto.length > MAX_OBSERVACIONES) throw falla(`Las observaciones admiten máximo ${MAX_OBSERVACIONES} caracteres.`);
   return {
-    calificaciones: delPrograma.filter((m) => porMateria.has(m.id)).map((m) => ({ materia: m.id, calificacion: porMateria.get(m.id) })),
+    calificaciones: delPrograma.filter((m) => porMateria.has(m.id)).map((m) => ({ materia: m.id, calificacion: porMateria.get(m.id), motivo: motivos.get(m.id) ?? '' })),
     observaciones: texto,
   };
 }
@@ -884,4 +895,178 @@ export function prepararMencion(datos, estudiante, menciones) {
   const base = `${PREFIJO_MENCION}-${fecha.slice(0, 4)}-`;
   const usados = menciones.map((m) => m.folio).filter((f) => f?.startsWith(base)).map((f) => Number(f.slice(base.length)) || 0);
   return { estudianteId: estudiante.id, motivo: MOTIVO_MENCION, fecha, folio: `${base}${String(Math.max(0, ...usados) + 1).padStart(4, '0')}` };
+}
+
+const MAX_CRITERIOS = 10;
+const MAX_NOMBRE_CRITERIO = 40;
+const MAX_CASILLAS = 30;
+const MAX_PREGUNTAS = 200;
+const SEMANA_EXAMENES = 'examenes';
+const MAX_MOTIVO = 300;
+export const ALCANCE_GLOBAL = 'global';
+export const SUGERIDA_NP = 'NP';
+export const TIPO_EXAMEN = 'examen';
+export const CRITERIO_EXAMEN = 'Examen';
+
+export function docenteDelPlan(docenteIdPedido) {
+  const alcance = alcanceEscritura('planTrabajo');
+  const propio = usuarioActual().id;
+  if (alcance === 'propio') {
+    if (docenteIdPedido && docenteIdPedido !== propio) throw new ApiError('PERMISO_DENEGADO', 'Solo puedes registrar en tus propias materias.');
+    return propio;
+  }
+  return docenteIdPedido || propio;
+}
+
+export function exigirDocente(persona) {
+  if (!persona || persona.activo === false || !(persona.roles ?? []).includes(ROL_DOCENTE)) {
+    throw falla('Los criterios de evaluación son de un docente activo con rol Docente.');
+  }
+}
+
+export function prepararCriterios(lista) {
+  if (!Array.isArray(lista) || lista.length < 2) throw falla('Define el porcentaje del examen y al menos otro criterio.');
+  if (lista.length > MAX_CRITERIOS + 1) throw falla(`Se admiten máximo ${MAX_CRITERIOS} criterios además del examen.`);
+  const examenes = lista.filter((c) => c?.tipo === TIPO_EXAMEN);
+  if (examenes.length !== 1) throw falla('Todo conjunto de criterios lleva un examen, y solo uno.');
+  const examen = examenes[0];
+  if (!Number.isInteger(examen.porcentaje) || examen.porcentaje < 0 || examen.porcentaje > 100) throw falla('El porcentaje del examen debe ser un entero del 0 al 100.');
+  if (!Number.isInteger(examen.cantidad) || examen.cantidad < 1 || examen.cantidad > MAX_PREGUNTAS) throw falla(`El número de preguntas del examen debe ser un entero del 1 al ${MAX_PREGUNTAS}.`);
+  const nombres = new Set([claveNombre(CRITERIO_EXAMEN)]);
+  const otros = lista.filter((c) => c?.tipo !== TIPO_EXAMEN).map((c) => {
+    const nombre = typeof c?.nombre === 'string' ? c.nombre.trim().replace(/\s+/g, ' ') : '';
+    if (!nombre) throw falla('Cada criterio necesita un nombre.');
+    if (nombre.length > MAX_NOMBRE_CRITERIO) throw falla(`El nombre de un criterio admite máximo ${MAX_NOMBRE_CRITERIO} caracteres.`);
+    if (nombres.has(claveNombre(nombre))) throw falla(`El criterio «${nombre}» está repetido o es el examen.`);
+    nombres.add(claveNombre(nombre));
+    if (!Number.isInteger(c.porcentaje) || c.porcentaje < 1 || c.porcentaje > 100) throw falla(`El porcentaje de «${nombre}» debe ser un entero del 1 al 100.`);
+    if (!Number.isInteger(c.cantidad) || c.cantidad < 1 || c.cantidad > MAX_CASILLAS) throw falla(`La cantidad de «${nombre}» debe ser un entero del 1 al ${MAX_CASILLAS}.`);
+    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad };
+  });
+  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad }, ...otros];
+  const suma = limpios.reduce((t, c) => t + c.porcentaje, 0);
+  if (suma !== 100) throw falla(`Los criterios deben sumar 100 %; suman ${suma} %.`);
+  return limpios;
+}
+
+export function validarAlcanceCriterios(alcance, materias, filas, docenteId) {
+  if (alcance === ALCANCE_GLOBAL) return;
+  if (!materias.some((m) => m.id === alcance)) throw falla('La excepción debe ser de una materia del catálogo.');
+  if (!filas.some((f) => f.docenteId === docenteId && f.alcance === ALCANCE_GLOBAL)) throw falla('Primero define los criterios globales; las excepciones los reemplazan en una materia.');
+}
+
+export function criteriosEfectivos(filas, docenteId, materia) {
+  const propias = filas.filter((f) => f.docenteId === docenteId);
+  const excepcion = propias.filter((f) => f.alcance === materia);
+  const usadas = excepcion.length > 0 ? excepcion : propias.filter((f) => f.alcance === ALCANCE_GLOBAL);
+  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad }));
+}
+
+export function exigirCicloDelPlan(ciclo) {
+  if (!ciclo.iniciado) throw falla(`El ciclo ${ciclo.id} aún no se inicia: el plan de trabajo se registra en un ciclo iniciado.`);
+  if (ciclo.cerrado && !esSuperusuario()) throw falla(`El ciclo ${ciclo.id} ya se concluyó y no se puede modificar.`);
+}
+
+export function semanaDeExamenes(ciclo, semanasCatalogo) {
+  const numero = semanasCatalogo.find((s) => s.id === SEMANA_EXAMENES)?.numero;
+  return (ciclo.semanas ?? []).find((s) => s.numero === numero) ?? null;
+}
+
+export function exigirSemanaExamenes(semana, hoy, fecha) {
+  if (!semana) throw falla('El ciclo no tiene semana de exámenes configurada.');
+  if (hoy < semana.inicio || hoy > semana.fin) throw falla(`El examen solo se captura en la semana de exámenes (del ${semana.inicio} al ${semana.fin}).`);
+  if (fecha < semana.inicio || fecha > semana.fin) throw falla(`La fecha del examen debe estar en la semana de exámenes (del ${semana.inicio} al ${semana.fin}).`);
+}
+
+export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalogo, hoy) {
+  if (!datos || typeof datos !== 'object') throw falla('Faltan los datos del registro.');
+  const criterio = criterios.find((c) => c.nombre === datos.criterio);
+  if (!criterio) throw falla('El criterio no es de esta materia.');
+  const examen = criterio.tipo === TIPO_EXAMEN;
+  const maximo = examen ? 1 : criterio.cantidad;
+  if (!Number.isInteger(datos.numero) || datos.numero < 1 || datos.numero > maximo) {
+    throw falla(examen ? 'El examen se registra una sola vez.' : `«${criterio.nombre}» tiene ${criterio.cantidad} registros: elige del 1 al ${criterio.cantidad}.`);
+  }
+  const fecha = aIso(exigirFecha(datos.fecha, 'La fecha del registro'));
+  if (fecha > hoy) throw falla('La fecha del registro no puede ser futura.');
+  if (ciclo.fechaInicio && (fecha < ciclo.fechaInicio || fecha > ciclo.fechaFin)) {
+    throw falla(`La fecha debe estar dentro del ciclo ${ciclo.id} (${ciclo.fechaInicio} a ${ciclo.fechaFin}).`);
+  }
+  if (!Array.isArray(datos.registros) || datos.registros.length === 0) throw falla('Marca el estatus de al menos un alumno.');
+  const vistos = new Set();
+  const registros = datos.registros.map((r) => {
+    if (!r || !alumnos.includes(r.estudianteId)) throw falla('Algún estudiante no cursa esta materia con el docente.');
+    if (vistos.has(r.estudianteId)) throw falla('Hay estudiantes repetidos.');
+    vistos.add(r.estudianteId);
+    const estatus = estatusCatalogo.find((e) => e.id === r.estatus);
+    if (!estatus) throw falla('El estatus de entrega no es válido.');
+    let aciertos = null;
+    if (examen && estatus.factor === 1) {
+      if (!Number.isInteger(r.aciertos) || r.aciertos < 0 || r.aciertos > criterio.cantidad) throw falla(`Los aciertos del examen van de 0 a ${criterio.cantidad}.`);
+      aciertos = r.aciertos;
+    }
+    return { estudianteId: r.estudianteId, estatus: estatus.id, aciertos };
+  });
+  return { criterio: criterio.nombre, examen, numero: datos.numero, fecha, registros };
+}
+
+export function exigirAsistencia(requerida, estudiantesConAsistencia, registros) {
+  if (!requerida) return;
+  const sin = registros.filter((r) => !estudiantesConAsistencia.has(r.estudianteId));
+  if (sin.length > 0) throw falla('No hay registro de asistencia de algún alumno en esa fecha: primero registra la asistencia.');
+}
+
+export function redondearCalificacion(valor) {
+  const centesimas = Math.round(valor * 100) / 100;
+  return Math.min(CALIFICACION_MAXIMA, Math.max(CALIFICACION_MINIMA, Math.ceil(centesimas - 0.5)));
+}
+
+export function calificacionSugerida({ criterios, registros, estudianteId, estatusCatalogo, faltas = [], faltasParaNP }) {
+  const base = { estudianteId, faltas: faltas.length };
+  if (faltasParaNP && faltas.length >= faltasParaNP) return { ...base, sugerida: SUGERIDA_NP, exacta: null, porCriterio: [], completa: true };
+  const diasFalta = new Set(faltas.map((f) => f.fecha));
+  const porCriterio = criterios.map((c) => {
+    if (c.tipo === TIPO_EXAMEN) {
+      const delExamen = registros.filter((r) => r.criterio === c.nombre);
+      const propio = delExamen.find((r) => r.estudianteId === estudianteId && !diasFalta.has(r.fecha));
+      const factor = estatusCatalogo.find((e) => e.id === propio?.estatus)?.factor ?? 0;
+      const fraccion = propio && factor === 1 ? (Number(propio.aciertos) || 0) / c.cantidad : factor;
+      const aplicado = delExamen.length > 0 && c.cantidad > 0;
+      return { criterio: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, cantidad: c.cantidad, aplicadas: aplicado ? 1 : 0, posible: aplicado ? c.porcentaje : 0, obtenido: aplicado ? c.porcentaje * fraccion : 0 };
+    }
+    const valor = c.porcentaje / c.cantidad;
+    const delCriterio = registros.filter((r) => r.criterio === c.nombre && r.numero >= 1 && r.numero <= c.cantidad);
+    const aplicadas = new Set(delCriterio.map((r) => r.numero));
+    const obtenido = delCriterio.filter((r) => r.estudianteId === estudianteId && !diasFalta.has(r.fecha))
+      .reduce((t, r) => t + valor * (estatusCatalogo.find((e) => e.id === r.estatus)?.factor ?? 0), 0);
+    return { criterio: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, cantidad: c.cantidad, aplicadas: aplicadas.size, posible: aplicadas.size * valor, obtenido };
+  });
+  const posible = porCriterio.reduce((t, p) => t + p.posible, 0);
+  if (posible === 0) return { ...base, sugerida: null, exacta: null, porCriterio, completa: false };
+  const exacta = (porCriterio.reduce((t, p) => t + p.obtenido, 0) / posible) * 10;
+  const completa = porCriterio.every((p) => p.aplicadas === (p.tipo === TIPO_EXAMEN ? 1 : p.cantidad));
+  return { ...base, sugerida: redondearCalificacion(exacta), exacta: Math.round(exacta * 100) / 100, porCriterio, completa };
+}
+
+export function aplicarSugeridas(calificaciones, anteriores, sugeridaDe, nombreDe) {
+  const ahora = new Date().toISOString();
+  return calificaciones.map((c) => {
+    const anterior = anteriores.find((a) => a.materia === c.materia);
+    if (anterior && anterior.calificacion === c.calificacion && (anterior.motivo ?? '') === (c.motivo ?? '')) return anterior;
+    const sugerida = sugeridaDe(c.materia);
+    const difiere = sugerida !== null && sugerida !== c.calificacion;
+    const motivo = (c.motivo ?? '').trim();
+    if (motivo.length > MAX_MOTIVO) throw falla(`El motivo admite máximo ${MAX_MOTIVO} caracteres.`);
+    if (difiere && !motivo) {
+      throw falla(`Escribe el motivo de «${nombreDe(c.materia)}»: la calificación capturada (${c.calificacion}) no coincide con la sugerida (${sugerida}).`);
+    }
+    return {
+      materia: c.materia,
+      calificacion: c.calificacion,
+      sugeridaAlGuardar: sugerida,
+      motivo: difiere ? motivo : '',
+      capturadaPor: usuarioActual().id,
+      capturadaEn: ahora,
+    };
+  });
 }

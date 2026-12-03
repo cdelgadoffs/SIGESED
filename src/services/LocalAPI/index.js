@@ -14,8 +14,12 @@ import {
   idPersonalizada, inscripcionDeEstudiante, prepararEstudiantesPersonalizada,
   validarFechaReporte, cicloDeFecha, ordenarReportes,
   prepararCalificacionKardex, validarMateriaKardexUnica, armarKardex, materiasAcreditadas, exigirNoAcreditadas, prepararMateriaManual,
+  alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, ALCANCE_GLOBAL,
   filaReprobada, recuperacionesDe, cicloParaCurso, exigirCursoModificable, fechaDeCurso, folioSiguiente, prepararMencion, prepararCurso, cursoConDerivados, ordenarCursos,
 } from './reglas.js';
+import {
+  PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, COLUMNAS_REGISTROS, pestanaRegistros, leerPestana, escribirPestana,
+} from './hojaPlanTrabajo.js';
 
 const CLAVE_PLANTEL = 'plantel';
 
@@ -64,18 +68,22 @@ export async function cerrarSesion() {
   return { cerrada: true };
 }
 
-const SOLO_TI = 'Solo el Administrador TI puede manejar respaldos.';
+const ROLES_RESPALDO = [ROL_ADMINISTRADOR_TI, 'coordinador-educativo'];
+const SOLO_RESPALDO = 'Solo el Administrador TI y el Coordinador educativo pueden manejar respaldos.';
 
 export async function exportarRespaldo() {
-  exigirRol(ROL_ADMINISTRADOR_TI, SOLO_TI);
+  exigirRol(ROLES_RESPALDO, SOLO_RESPALDO);
   return armarRespaldo(await leerTodo(), DB_VERSION);
 }
 
 export async function restaurarRespaldo(respaldo) {
-  exigirRol(ROL_ADMINISTRADOR_TI, SOLO_TI);
+  exigirRol(ROLES_RESPALDO, SOLO_RESPALDO);
   const datos = validarRespaldo(respaldo, DB_VERSION, almacenesRespaldo());
   if (respaldo.version < DB_VERSION) {
     datos.catalogos = [...datos.catalogos.filter((c) => c.nombre !== 'roles'), { nombre: 'roles', items: CATALOGOS_SEMILLA.roles }];
+    ['estatusEntrega', 'reglasPlanTrabajo'].forEach((nombre) => {
+      if (!datos.catalogos.some((c) => c.nombre === nombre)) datos.catalogos.push({ nombre, items: CATALOGOS_SEMILLA[nombre] });
+    });
   }
   await reemplazarTodo(datos);
   return { restaurado: true, generadoEn: respaldo.generadoEn ?? null };
@@ -437,7 +445,10 @@ export async function guardarEvaluacion(estudianteId, cicloId, version, datos) {
       .sort((a, b) => orden.indexOf(a.materia) - orden.indexOf(b.materia));
   }
   const fuera = await acreditadasFuera(estudianteId, cicloId);
-  exigirNoAcreditadas(limpio.calificaciones.map((c) => c.materia), fuera, (id) => materias.find((m) => m.id === id)?.nombre ?? id);
+  const nombreMateria = (id) => materias.find((m) => m.id === id)?.nombre ?? id;
+  exigirNoAcreditadas(limpio.calificaciones.map((c) => c.materia), fuera, nombreMateria);
+  const sugeridas = await sugeridasDelEstudiante(cicloId, estudianteId);
+  limpio.calificaciones = aplicarSugeridas(limpio.calificaciones, actual?.calificaciones ?? [], (m) => sugeridas.get(m) ?? null, nombreMateria);
   let evaluacion;
   if (actual) {
     exigirVersion(actual, version);
@@ -675,7 +686,7 @@ export async function listarMenciones() {
 }
 
 export async function otorgarMencion(datos) {
-  exigirRol(ROL_ADMINISTRADOR_TI, 'Solo el Administrador TI otorga menciones honoríficas.');
+  exigirRol([ROL_ADMINISTRADOR_TI, 'coordinador-educativo'], 'Solo el Administrador TI y el Coordinador educativo otorgan menciones honoríficas.');
   const estudiante = await exigirExistente(STORE_ESTUDIANTES, datos?.estudianteId, 'El estudiante no existe.');
   const registro = nuevoRegistro(prepararMencion(datos, estudiante, await obtenerTodos(STORE_MENCIONES)));
   await guardar(STORE_MENCIONES, registro);
@@ -683,7 +694,172 @@ export async function otorgarMencion(datos) {
 }
 
 export async function revocarMencion(id) {
-  exigirRol(ROL_ADMINISTRADOR_TI, 'Solo el Administrador TI revoca menciones honoríficas.');
+  exigirRol([ROL_ADMINISTRADOR_TI, 'coordinador-educativo'], 'Solo el Administrador TI y el Coordinador educativo revocan menciones honoríficas.');
   await exigirExistente(STORE_MENCIONES, id, 'La mención no existe.');
   return eliminar(STORE_MENCIONES, id, 'kardex');
+}
+
+async function leerPlan(cicloId) {
+  const [criterios, registros] = await Promise.all([
+    leerPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS),
+    cicloId ? leerPestana(pestanaRegistros(cicloId), COLUMNAS_REGISTROS) : [],
+  ]);
+  return { criterios, registros };
+}
+
+async function clasesDelCiclo(cicloId) {
+  const [inscripciones, estudiantes] = await Promise.all([obtenerTodos(STORE_INSCRIPCIONES), obtenerTodos(STORE_ESTUDIANTES)]);
+  const delCiclo = inscripciones.filter((i) => i.cicloId === cicloId);
+  const clases = new Map();
+  delCiclo.forEach((i) => i.materias.filter((m) => m.docenteId).forEach((m) => {
+    const id = `${i.grupoId}:${m.materia}:${m.docenteId}`;
+    if (!clases.has(id)) clases.set(id, { id, grupoId: i.grupoId, materia: m.materia, docenteId: m.docenteId, alumnos: [] });
+  }));
+  estudiantes.filter((e) => e.activo !== false).forEach((e) => {
+    const propia = inscripcionDeEstudiante(delCiclo, cicloId, e);
+    (propia?.materias ?? []).filter((m) => m.docenteId).forEach((m) => {
+      clases.get(`${propia.grupoId}:${m.materia}:${m.docenteId}`)?.alumnos.push(e.id);
+    });
+  });
+  return [...clases.values()];
+}
+
+const deClase = (clase) => (r) => r.grupoId === clase.grupoId && r.materia === clase.materia && r.docenteId === clase.docenteId;
+
+function sugeridasDeClase(clase, plan, catalogos) {
+  const criterios = criteriosEfectivos(plan.criterios, clase.docenteId, clase.materia);
+  const registros = plan.registros.filter(deClase(clase));
+  const faltasParaNP = (catalogos.reglasPlanTrabajo ?? []).find((r) => r.id === 'faltasParaNP')?.valor ?? null;
+  return clase.alumnos.map((estudianteId) => ({
+    claseId: clase.id,
+    grupoId: clase.grupoId,
+    materia: clase.materia,
+    docenteId: clase.docenteId,
+    ...calificacionSugerida({ criterios, registros, estudianteId, estatusCatalogo: catalogos.estatusEntrega ?? [], faltas: [], faltasParaNP }),
+  }));
+}
+
+async function sugeridasDelEstudiante(cicloId, estudianteId) {
+  const [plan, clases, catalogos] = await Promise.all([leerPlan(cicloId), clasesDelCiclo(cicloId), listarCatalogos()]);
+  return new Map(clases.filter((c) => c.alumnos.includes(estudianteId))
+    .flatMap((c) => sugeridasDeClase(c, plan, catalogos))
+    .filter((s) => s.estudianteId === estudianteId)
+    .map((s) => [s.materia, s.sugerida]));
+}
+
+function bitacoraDe(cicloId, evaluaciones, sugeridas, clases) {
+  return evaluaciones.filter((e) => e.cicloId === cicloId).flatMap((e) => e.calificaciones.map((c) => {
+    const clase = clases.find((x) => x.materia === c.materia && x.alumnos.includes(e.estudianteId));
+    const actual = sugeridas.find((s) => s.estudianteId === e.estudianteId && s.materia === c.materia);
+    const alGuardar = c.sugeridaAlGuardar ?? null;
+    return {
+      id: `${e.id}:${c.materia}`,
+      estudianteId: e.estudianteId,
+      materia: c.materia,
+      grupoId: clase?.grupoId ?? null,
+      docenteId: clase?.docenteId ?? null,
+      oficial: c.calificacion,
+      sugeridaAlGuardar: alGuardar,
+      sugeridaActual: actual?.sugerida ?? null,
+      motivo: c.motivo ?? '',
+      capturadaPor: c.capturadaPor ?? null,
+      capturadaEn: c.capturadaEn ?? null,
+      difiere: alGuardar !== null && alGuardar !== c.calificacion,
+    };
+  }));
+}
+
+const ROLES_BITACORA = [ROL_ADMINISTRADOR_TI, 'coordinador-educativo'];
+
+export async function listarPlanTrabajo(cicloId) {
+  const alcance = alcanceLectura('planTrabajo');
+  const yo = usuarioActual().id;
+  const [plan, todasClases, catalogos, evaluaciones] = await Promise.all([leerPlan(cicloId), clasesDelCiclo(cicloId), listarCatalogos(), obtenerTodos(STORE_EVALUACIONES)]);
+  const sugeridas = todasClases.flatMap((c) => sugeridasDeClase(c, plan, catalogos));
+  const propio = (docenteId) => alcance === 'todo' || docenteId === yo;
+  let bitacora = null;
+  try {
+    exigirRol(ROLES_BITACORA, '');
+    bitacora = bitacoraDe(cicloId, evaluaciones, sugeridas, todasClases);
+  } catch {
+    bitacora = null;
+  }
+  return {
+    cicloId,
+    criterios: plan.criterios.filter((f) => propio(f.docenteId)).map(({ docente, actualizado, ...f }) => ({ ...f, tipo: f.tipo || 'normal', cantidad: f.cantidad === '' ? null : f.cantidad })),
+    clases: todasClases.filter((c) => propio(c.docenteId)),
+    registros: plan.registros.filter((r) => propio(r.docenteId))
+      .map(({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos, fecha, capturadaPor }) => ({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos: aciertos === '' ? null : aciertos, fecha, capturadaPor })),
+    sugeridas: sugeridas.filter((s) => propio(s.docenteId)),
+    bitacora,
+  };
+}
+
+function nombreDe(persona) {
+  return persona ? [persona.nombre, persona.primerApellido, persona.segundoApellido].filter(Boolean).join(' ') : '';
+}
+
+export async function guardarCriterios(docenteId, alcance, version, criterios) {
+  exigirEscritura('planTrabajo');
+  const persona = await obtener(STORE_PERSONAL, docenteId);
+  exigirDocente(persona);
+  const { materias = [] } = await listarCatalogos();
+  const filas = await leerPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS);
+  validarAlcanceCriterios(alcance, materias, filas, docenteId);
+  const actuales = filas.filter((f) => f.docenteId === docenteId && f.alcance === alcance);
+  const versionActual = actuales[0]?.version ?? null;
+  exigirVersion({ version: versionActual }, version);
+  const limpios = prepararCriterios(criterios);
+  const ahora = new Date().toISOString();
+  const nuevas = limpios.map((c) => ({
+    docenteId, docente: nombreDe(persona), alcance, tipo: c.tipo, criterio: c.nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, version: (versionActual ?? 0) + 1, actualizado: ahora,
+  }));
+  await escribirPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, [...filas.filter((f) => !(f.docenteId === docenteId && f.alcance === alcance)), ...nuevas]);
+  return nuevas.map(({ docente: _, actualizado, ...f }) => f);
+}
+
+export async function eliminarExcepcionCriterios(docenteId, alcance) {
+  exigirEscritura('planTrabajo');
+  if (alcance === ALCANCE_GLOBAL) throw new ApiError('VALIDACION', 'Los criterios globales no se eliminan: modifícalos.');
+  const filas = await leerPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS);
+  if (!filas.some((f) => f.docenteId === docenteId && f.alcance === alcance)) throw new ApiError('NO_ENCONTRADO', 'La excepción no existe.');
+  await escribirPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, filas.filter((f) => !(f.docenteId === docenteId && f.alcance === alcance)));
+  return { docenteId, alcance };
+}
+
+export async function registrarEntregas(cicloId, datos) {
+  const ciclo = (await listarCiclos()).find((c) => c.id === cicloId);
+  if (!ciclo) throw new ApiError('NO_ENCONTRADO', 'El ciclo escolar no existe.');
+  exigirCicloDelPlan(ciclo);
+  const docente = docenteDelPlan(datos?.docenteId);
+  const clase = (await clasesDelCiclo(cicloId)).find((c) => c.grupoId === datos?.grupoId && c.materia === datos?.materia && c.docenteId === docente);
+  if (!clase) throw new ApiError('PERMISO_DENEGADO', 'El docente no imparte esa materia a ese grupo en el ciclo.');
+  const plan = await leerPlan(cicloId);
+  const catalogos = await listarCatalogos();
+  const limpio = prepararEntregas(datos, criteriosEfectivos(plan.criterios, docente, clase.materia), ciclo, clase.alumnos, catalogos.estatusEntrega ?? [], hoyServidor());
+  let rastro = '';
+  if (limpio.examen) {
+    const semana = semanaDeExamenes(ciclo, catalogos.semanasCiclo ?? []);
+    if (esSuperusuario()) {
+      const dentro = semana && hoyServidor() >= semana.inicio && hoyServidor() <= semana.fin && limpio.fecha >= semana.inicio && limpio.fecha <= semana.fin;
+      if (!dentro) rastro = `${new Date().toISOString()} ${usuarioActual().id}`;
+    } else exigirSemanaExamenes(semana, hoyServidor(), limpio.fecha);
+  }
+  const requerida = (catalogos.reglasPlanTrabajo ?? []).find((r) => r.id === 'asistenciaRequerida')?.valor === true;
+  exigirAsistencia(requerida, new Set(), limpio.registros);
+  const [estudiantes, grupos] = await Promise.all([obtenerTodos(STORE_ESTUDIANTES), obtenerTodos(STORE_GRUPOS)]);
+  const ahora = new Date().toISOString();
+  const grupo = grupos.find((g) => g.id === clase.grupoId)?.nombre ?? '';
+  const tocados = new Set(limpio.registros.map((r) => r.estudianteId));
+  const mismaCasilla = (r) => deClase(clase)(r) && r.criterio === limpio.criterio && r.numero === limpio.numero;
+  const filas = limpio.registros.map((r) => {
+    const e = estudiantes.find((x) => x.id === r.estudianteId);
+    return {
+      docenteId: docente, grupoId: clase.grupoId, materia: clase.materia, criterio: limpio.criterio, numero: limpio.numero,
+      estudianteId: r.estudianteId, matricula: e?.matricula ?? '', alumno: nombreDe(e), grupo, estatus: r.estatus, aciertos: r.aciertos, fecha: limpio.fecha, capturadaPor: usuarioActual().id, modificadoPorTI: rastro, actualizado: ahora,
+    };
+  });
+  const conservados = plan.registros.filter((r) => !mismaCasilla(r) || !tocados.has(r.estudianteId)).map((r) => (mismaCasilla(r) ? { ...r, fecha: limpio.fecha } : r));
+  await escribirPestana(pestanaRegistros(cicloId), COLUMNAS_REGISTROS, [...conservados, ...filas]);
+  return filas.map(({ matricula, alumno, grupo: _, actualizado, modificadoPorTI, ...r }) => r);
 }

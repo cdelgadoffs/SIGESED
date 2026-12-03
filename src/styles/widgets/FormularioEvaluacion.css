@@ -40,3 +40,31 @@
   font-size: 11.5px;
   color: #166e37;
 }
+.widget-formulario-evaluacion-bloque {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.widget-formulario-evaluacion-sugerida {
+  flex-shrink: 0;
+  padding: 2px 8px;
+  border: 1px solid #b6d4ef;
+  border-radius: 10px;
+  background: #f0f7fd;
+  font: inherit;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0078d4;
+  cursor: pointer;
+}
+.widget-formulario-evaluacion-sugerida:disabled {
+  cursor: default;
+}
+.widget-formulario-evaluacion-sugerida-np {
+  border-color: #f0c2bf;
+  background: #fdf1f0;
+  color: #b3261e;
+}
+.widget-formulario-evaluacion-motivo {
+  padding-left: 28px;
+}

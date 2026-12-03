@@ -83,7 +83,7 @@ export default function Respaldos() {
             </p>
             <p className="panelcontrol-respaldos-nota">
               {conPermiso
-                ? 'Se guarda un respaldo automático tras cada cambio (un archivo por día).'
+                ? 'Se guarda un respaldo automático tras cada cambio (siempre en el mismo archivo, sigesed-respaldo.json).'
                 : 'El navegador necesita tu permiso para seguir guardando en esta carpeta.'}
             </p>
             {ultimoRespaldo && <p className="panelcontrol-respaldos-nota">{`Último respaldo: ${fechaHora(ultimoRespaldo)}`}</p>}

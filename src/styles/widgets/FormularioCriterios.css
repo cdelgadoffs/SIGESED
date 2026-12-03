@@ -1,0 +1,69 @@
+.widget-formulario-criterios-filas {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.widget-formulario-criterios-titulos,
+.widget-formulario-criterios-fila {
+  display: grid;
+  grid-template-columns: 1fr 58px 64px 58px 28px;
+  align-items: center;
+  gap: 6px;
+}
+.widget-formulario-criterios-titulos {
+  font-size: 10.5px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: #888;
+}
+.widget-formulario-criterios-nombre {
+  min-width: 0;
+}
+.widget-formulario-criterios-numero .base-campo-texto {
+  text-align: center;
+  font-weight: 600;
+}
+.widget-formulario-criterios-examen {
+  padding: 4px 0;
+  border-bottom: 1px dashed #d8d8d8;
+}
+.widget-formulario-criterios-fijo,
+.widget-formulario-criterios-valor,
+.widget-formulario-criterios-candado {
+  text-align: center;
+  font-size: 12.5px;
+  color: #777;
+}
+.widget-formulario-criterios-valor {
+  font-weight: 600;
+  color: #0078d4;
+}
+.widget-formulario-criterios-pie {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-top: 8px;
+}
+.widget-formulario-criterios-suma,
+.widget-formulario-criterios-suma-ok {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #b3261e;
+}
+.widget-formulario-criterios-suma-ok {
+  color: #166e37;
+}
+.widget-formulario-criterios-nota {
+  margin: 8px 0 0;
+  font-size: 11.5px;
+  color: #888;
+}
+.widget-formulario-criterios-etiqueta {
+  display: block;
+  margin-bottom: 2px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: #7a4fb5;
+}

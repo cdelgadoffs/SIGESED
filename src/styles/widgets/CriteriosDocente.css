@@ -1,0 +1,115 @@
+.widget-criterios-docente {
+  align-self: flex-start;
+  width: 100%;
+  max-width: 760px;
+  padding: 24px 32px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+.widget-criterios-docente-cabecera {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+}
+.widget-criterios-docente-cabecera h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.widget-criterios-docente-cabecera p {
+  margin: 0;
+  font-size: 12.5px;
+  color: #777;
+}
+.widget-criterios-docente-selector {
+  width: 260px;
+  flex-shrink: 0;
+}
+.widget-criterios-docente-mensaje {
+  margin: 0;
+  font-size: 13px;
+  color: #888;
+}
+.widget-criterios-docente-encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  min-height: 40px;
+  padding: 4px 12px 4px 16px;
+  background: #f3f3f3;
+  border-bottom: 1px solid #e0e0e0;
+  font-size: 14px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.widget-criterios-docente-lista {
+  list-style: none;
+  margin: 0;
+  padding: 10px 16px 14px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.widget-criterios-docente-lista li {
+  display: grid;
+  grid-template-columns: minmax(120px, 200px) 190px 1fr 52px;
+  align-items: center;
+  gap: 12px;
+  font-size: 13px;
+}
+.widget-criterios-docente-nombre {
+  color: #1a1a1a;
+  overflow-wrap: anywhere;
+}
+.widget-criterios-docente-barra {
+  height: 6px;
+  border-radius: 6px;
+  background: #ececec;
+  overflow: hidden;
+}
+.widget-criterios-docente-barra span {
+  display: block;
+  height: 100%;
+  background: #0078d4;
+}
+.widget-criterios-docente-porcentaje {
+  text-align: right;
+  font-weight: 600;
+  color: #0078d4;
+}
+.widget-criterios-docente-vacio {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 14px 16px;
+  font-size: 13px;
+  color: #888;
+}
+.widget-criterios-docente-vacio {
+  margin: 0;
+}
+.widget-criterios-docente-detalle {
+  font-size: 11.5px;
+  color: #888;
+}
+.widget-criterios-docente-editando .base-card {
+  border-color: #0078d4;
+  box-shadow: 0 0 0 1px #0078d4;
+}
+.widget-criterios-docente-seccion {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-top: 6px;
+  font-family: 'DM Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #888;
+}

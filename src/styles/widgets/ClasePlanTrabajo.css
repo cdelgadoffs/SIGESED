@@ -1,0 +1,156 @@
+.widget-clase-plan {
+  align-self: flex-start;
+  width: 100%;
+  padding: 24px 32px;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.widget-clase-plan-cabecera h2 {
+  margin: 0 0 4px;
+  font-size: 18px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.widget-clase-plan-cabecera p,
+.widget-clase-plan-mensaje {
+  margin: 0;
+  font-size: 12.5px;
+  color: #777;
+}
+.widget-clase-plan-aviso {
+  margin: 0;
+  font-size: 13px;
+  color: #b25e00;
+}
+.widget-clase-plan-titulo {
+  margin: 8px 0 0;
+  font-family: 'DM Mono', monospace;
+  font-size: 10.5px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #888;
+}
+.widget-clase-plan-criterios {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
+  gap: 10px;
+}
+.widget-clase-plan-criterio {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+  background: #fff;
+}
+.widget-clase-plan-criterio p {
+  margin: 0;
+  font-size: 11.5px;
+  color: #888;
+}
+.widget-clase-plan-criterio-examen {
+  background: #f7f3fc;
+  border-color: #e2d6f3;
+}
+.widget-clase-plan-criterio-encabezado {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1a1a1a;
+}
+.widget-clase-plan-criterio-porcentaje {
+  color: #0078d4;
+}
+.widget-clase-plan-casillas {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.widget-clase-plan-casilla {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  min-width: 42px;
+  padding: 4px 6px;
+  border: 1px solid #d0d0d0;
+  border-radius: 6px;
+  background: #f6f6f6;
+  font: inherit;
+  cursor: pointer;
+}
+.widget-clase-plan-casilla:disabled {
+  cursor: default;
+}
+.widget-clase-plan-casilla-aplicada {
+  border-color: #b6d4ef;
+  background: #f0f7fd;
+}
+.widget-clase-plan-casilla-activa {
+  border-color: #0078d4;
+  box-shadow: 0 0 0 1px #0078d4;
+}
+.widget-clase-plan-casilla-numero {
+  font-size: 13px;
+  font-weight: 700;
+  color: #1a1a1a;
+}
+.widget-clase-plan-casilla-avance {
+  font-size: 10.5px;
+  color: #777;
+}
+.widget-clase-plan-tabla-wrap {
+  overflow-x: auto;
+  border: 1px solid #e0e0e0;
+  border-radius: 8px;
+}
+.widget-clase-plan-tabla {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13px;
+}
+.widget-clase-plan-tabla th,
+.widget-clase-plan-tabla td {
+  padding: 6px 10px;
+  border-bottom: 1px solid #ececec;
+  text-align: center;
+  white-space: nowrap;
+}
+.widget-clase-plan-tabla th {
+  background: #f3f3f3;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #555;
+}
+.widget-clase-plan-alumno {
+  text-align: left !important;
+}
+.widget-clase-plan-bajo,
+.widget-clase-plan-tabla td.widget-clase-plan-reprobada {
+  color: #b3261e;
+}
+.widget-clase-plan-pendiente {
+  color: #bbb;
+}
+.widget-clase-plan-sugerida {
+  font-weight: 700;
+  color: #0078d4;
+  background: #f5f9fd;
+}
+.widget-clase-plan-casilla-examen {
+  flex: 1;
+}
+.widget-clase-plan-modal {
+  margin: 0 0 12px;
+  font-size: 13.5px;
+  color: #333;
+}
+.widget-clase-plan-modal-acciones {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}

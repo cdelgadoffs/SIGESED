@@ -2,7 +2,6 @@ import { useRef, useState } from 'react';
 import BotonS from '../base/BotonS.jsx';
 import Modal from '../base/Modal.jsx';
 import CampoTexto from '../base/CampoTexto.jsx';
-import { esAdministradorTI } from '../../utils/permisos.js';
 import { hoyLocal } from '../../utils/fechas.js';
 import { documentoMencion } from '../../utils/mencionHonorifica.js';
 import { imprimirDocumento } from '../../utils/impresion.js';
@@ -17,7 +16,7 @@ import { useUI } from '../../context/UIContext.jsx';
 import { useScrollbarPersonalizada } from '../../hooks/useScrollbarPersonalizada.js';
 import { filtrarEstudiantes, nombreCompleto, nombreDeCatalogo, registroActivo, segunEstado } from '../../utils/registros.js';
 import { nombreCuatrimestre } from '../../utils/planEstudios.js';
-import { CALIFICACION_APROBATORIA, formatoPromedio, observacionKardex, textoCalificacion } from '../../utils/kardex.js';
+import { CALIFICACION_APROBATORIA, acreditadasFuera, documentoPendientesKardex, formatoPromedio, observacionKardex, pendientesKardex, textoCalificacion } from '../../utils/kardex.js';
 import '../../styles/widgets/KardexEstudiante.css';
 
 const TODOS = 'todos';
@@ -81,16 +80,19 @@ function Kardex({ alumno }) {
             <div><dt>Modalidad</dt><dd>{nombreDeCatalogo(MODALIDADES, grupo?.modalidad) || '—'}</dd></div>
           </dl>
         </header>
-        {cuatrimestres.length > 0 && (
-          <div className="widget-kardex-estudiante-filtro">
-            <ListaExpandible
-              valorActual={vigente}
-              etiquetaActual={vigente === TODOS ? 'Todos los cuatrimestres' : nombreCuatrimestre(vigente)}
-              opciones={[{ id: TODOS, label: 'Todos los cuatrimestres' }, ...cuatrimestres.map((c) => ({ id: c.numero, label: nombreCuatrimestre(c.numero) }))]}
-              onSeleccionar={setFiltro}
-            />
-          </div>
-        )}
+        <div className="widget-kardex-estudiante-barra">
+          {cuatrimestres.length > 0 && (
+            <div className="widget-kardex-estudiante-filtro">
+              <ListaExpandible
+                valorActual={vigente}
+                etiquetaActual={vigente === TODOS ? 'Todos los cuatrimestres' : nombreCuatrimestre(vigente)}
+                opciones={[{ id: TODOS, label: 'Todos los cuatrimestres' }, ...cuatrimestres.map((c) => ({ id: c.numero, label: nombreCuatrimestre(c.numero) }))]}
+                onSeleccionar={setFiltro}
+              />
+            </div>
+          )}
+          <PdfPendientes alumno={alumno} grupo={grupo} kardex={kardex} />
+        </div>
         <div className="widget-kardex-estudiante-tabla-wrap">
           <div className="widget-kardex-estudiante-tabla" ref={contenedorRef} onScroll={onScroll}>
             {cuatrimestres.length === 0 ? (
@@ -159,11 +161,57 @@ function Kardex({ alumno }) {
 }
 
 const ROL_FIRMA_MENCION = 'director';
+const ROLES_MENCION = ['administrador-ti', 'coordinador-educativo'];
+
+function PdfPendientes({ alumno, grupo, kardex }) {
+  const { MATERIAS, CALIFICACIONES_KARDEX, PROGRAMAS_EDUCATIVOS, PLANTEL } = useRegistros();
+  const [documento, setDocumento] = useState('');
+  const [impresiones, setImpresiones] = useState(0);
+  const iframeRef = useRef(null);
+  const materias = MATERIAS.filter((m) => m.programaEducativo === grupo?.programaEducativo);
+  if (materias.length === 0) return null;
+
+  function imprimir() {
+    const registradas = new Set([...CALIFICACIONES_KARDEX.filter((c) => c.estudianteId === alumno.id).map((c) => c.materia), ...acreditadasFuera(kardex, null)]);
+    const grupos = pendientesKardex(materias, registradas);
+    const nombre = nombreCompleto(alumno);
+    setImpresiones((n) => n + 1);
+    setDocumento(documentoPendientesKardex({
+      titulo: `Pendientes_kardex_${alumno.matricula ?? nombre}`,
+      alumno: nombre,
+      matricula: alumno.matricula ?? '',
+      grupo: grupo?.nombre,
+      programa: nombreDeCatalogo(PROGRAMAS_EDUCATIVOS, grupo?.programaEducativo),
+      institucion: PLANTEL?.institucion ?? '',
+      plantel: PLANTEL?.nombre ?? '',
+      grupos,
+      total: grupos.reduce((n, g) => n + g.materias.length, 0),
+      fecha: new Date().toLocaleDateString('es-MX', { year: 'numeric', month: 'long', day: 'numeric' }),
+      logoIzquierdo: new URL(logoIcom, window.location.href).href,
+    }));
+  }
+
+  return (
+    <>
+      <BotonS variant="claro" onClick={imprimir}><i className="ri-printer-line" aria-hidden="true"></i> Materias pendientes (PDF)</BotonS>
+      {documento && (
+        <iframe
+          key={impresiones}
+          ref={iframeRef}
+          className="widget-kardex-estudiante-impresion-pendientes"
+          title="Pendientes para imprimir"
+          srcDoc={documento}
+          onLoad={() => imprimirDocumento(iframeRef.current?.contentWindow)}
+        />
+      )}
+    </>
+  );
+}
 
 function MencionHonorifica({ alumno }) {
   const { MENCIONES, PLANTEL, PERSONAL, ROLES, otorgarMencion, revocarMencion } = useRegistros();
   const { rolesSesion, rolActivo } = useAuth();
-  const superusuario = esAdministradorTI(rolesSesion.filter(rolActivo));
+  const superusuario = rolesSesion.filter(rolActivo).some((r) => ROLES_MENCION.includes(r));
   const [modal, setModal] = useState(null);
   const [fecha, setFecha] = useState(hoyLocal());
   const [error, setError] = useState(null);

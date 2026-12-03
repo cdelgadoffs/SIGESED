@@ -24,21 +24,47 @@ const ITEMS_MENU_PRINCIPAL = [
     ],
   },
   { id: 'planEstudios', label: 'Plan de estudios', icono: 'ri-book-open-line' },
-  { id: 'planTrabajo', label: 'Plan de trabajo', icono: 'ri-task-line' },
+  {
+    id: 'planTrabajo',
+    label: 'Plan de trabajo',
+    icono: 'ri-task-line',
+    nivelSecciones: 'editar',
+    secciones: [
+      { id: 'criterios', nombre: 'Criterios de evaluación' },
+      { id: 'bitacora', nombre: 'Bitácora de calificaciones' },
+    ],
+  },
   { id: 'evaluaciones', label: 'Registro de evaluaciones', icono: 'ri-file-edit-line' },
 ];
 
 export default function MenuPrincipal() {
   const registros = useRegistros();
   const { puede } = useAuth();
-  const { vistaActual, setVistaActual, abrirNuevoRegistro, registrosAbierto, setRegistrosAbierto } = useUI();
+  const { vistaActual, setVistaActual, abrirNuevoRegistro, registrosAbierto, setRegistrosAbierto, planTrabajoAbierto, setPlanTrabajoAbierto, registroSeleccionadoId, setRegistroSeleccionadoId } = useUI();
 
   function irA(vista) {
     setVistaActual(vista);
     setRegistrosAbierto(false);
+    setPlanTrabajoAbierto(false);
+  }
+
+  function irASeccion(item, seccion) {
+    if (vistaActual !== item.id) setVistaActual(item.id);
+    setRegistroSeleccionadoId(seccion);
+  }
+
+  function alternarSecciones(item, activo) {
+    setRegistrosAbierto(false);
+    if (!activo) {
+      irASeccion(item, item.secciones[0].id);
+      setPlanTrabajoAbierto(true);
+      return;
+    }
+    setPlanTrabajoAbierto((a) => !a);
   }
 
   function alternarGrupo(item, activo) {
+    setPlanTrabajoAbierto(false);
     if (!activo) {
       setVistaActual(item.hijos[0].id);
       setRegistrosAbierto(true);
@@ -55,6 +81,23 @@ export default function MenuPrincipal() {
   return (
     <div className="widget-menu-principal">
       {ITEMS_MENU_PRINCIPAL.filter((item) => puede(item.hijos ? moduloDeVista(item.hijos[0].id) : item.id)).map((item) => {
+        if (item.secciones && puede(item.id, item.nivelSecciones)) {
+          const activo = vistaActual === item.id;
+          return (
+            <div key={item.id}>
+              <BotonSeleccionableMenu icono={item.icono} activo={activo} expandible expandido={planTrabajoAbierto} onClick={() => alternarSecciones(item, activo)}>
+                {item.label}
+              </BotonSeleccionableMenu>
+              {planTrabajoAbierto && (
+                <SubMenuDD
+                  items={item.secciones}
+                  activoId={activo ? registroSeleccionadoId : null}
+                  onSeleccionar={(id) => irASeccion(item, id)}
+                />
+              )}
+            </div>
+          );
+        }
         if (!item.hijos) {
           return (
             <div key={item.id} className={item.destacado ? 'widget-menu-principal-destacado' : undefined}>
