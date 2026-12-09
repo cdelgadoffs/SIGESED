@@ -123,7 +123,6 @@ function Kardex({ alumno }) {
                           <td className="widget-kardex-estudiante-clave">{materia?.clave}</td>
                           <td className="widget-kardex-estudiante-materia">
                             {materia?.nombre ?? m.materia}
-                            {m.cicloId && <span className="widget-kardex-estudiante-ciclo">Ciclo {m.cicloId}</span>}
                           </td>
                           <td className={'widget-kardex-estudiante-cal ' + (m.calificacion >= CALIFICACION_APROBATORIA ? 'widget-kardex-estudiante-aprobada' : 'widget-kardex-estudiante-reprobada')}>{textoCalificacion(m)}</td>
                           <td className="widget-kardex-estudiante-obs">{observacionKardex(m)}</td>

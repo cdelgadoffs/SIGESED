@@ -6,21 +6,21 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto, ordenarPorTexto } from '../../utils/registros.js';
 import { fechaCorta, hoyLocal } from '../../utils/fechas.js';
-import { esAdministradorTI } from '../../utils/permisos.js';
-import { SUGERIDA_NP, TIPO_EXAMEN, dentroDeSemana, semanaDeExamenes, criteriosEfectivos, formatoPuntos, registrosDeClase, sugeridaDe, textoSugerida, valorCasilla } from '../../utils/planTrabajo.js';
+import { esAdministradorTI, ROL_DOCENTE } from '../../utils/permisos.js';
+import { SUGERIDA_NP, TIPO_EXAMEN, dentroDeSemana, semanaDeExamenes, criteriosEfectivos, formatoPuntos, registrosDeClase, casillasActivas, casillasSinTarea, venceCasilla, sugeridaDe, textoSugerida, valorCasilla } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/ClasePlanTrabajo.css';
 
-function porcentaje(parte) {
-  if (!parte || parte.posible === 0) return null;
-  return Math.round((parte.obtenido / parte.posible) * 100);
+function puntos(parte) {
+  return parte ? formatoPuntos(parte.obtenido) : '0';
 }
 
 export default function ClasePlanTrabajo() {
   const { PLAN_TRABAJO, ESTUDIANTES, GRUPOS, MATERIAS, PERSONAL, CICLOS, SEMANAS_CICLO } = useRegistros();
-  const { puede, cuentaActiva, rolesSesion } = useAuth();
+  const { puede, cuentaActiva, rolesSesion, rolActivo } = useAuth();
   const { registroSeleccionadoId, setEdicionPlanTrabajo, edicionPlanTrabajo } = useUI();
   const [avisoTI, setAvisoTI] = useState(null);
   const clase = PLAN_TRABAJO.clases.find((c) => c.id === registroSeleccionadoId);
+  if (clase && !puede('planTrabajo', 'editar') && clase.docenteId !== cuentaActiva?.usuario) return <p className="widget-clase-plan-mensaje widget-clase-plan">Elige una de tus materias de la lista.</p>;
   if (!clase) return <p className="widget-clase-plan-mensaje widget-clase-plan">La materia ya no está disponible en este ciclo.</p>;
 
   const materia = MATERIAS.find((m) => m.id === clase.materia);
@@ -30,8 +30,9 @@ export default function ClasePlanTrabajo() {
   const criterios = criteriosEfectivos(PLAN_TRABAJO.criterios, clase.docenteId, clase.materia);
   const normales = criterios.filter((c) => c.tipo !== TIPO_EXAMEN);
   const registros = registrosDeClase(PLAN_TRABAJO.registros, clase);
+  const sinTarea = registrosDeClase(PLAN_TRABAJO.sinTarea, clase);
   const alumnos = ordenarPorTexto(ESTUDIANTES.filter((e) => clase.alumnos.includes(e.id)), nombreCompleto);
-  const editable = (puede('planTrabajo', 'editar') || (puede('planTrabajo', 'propio') && clase.docenteId === cuentaActiva?.usuario))
+  const editable = (esAdministradorTI(rolesSesion) || (rolesSesion.includes(ROL_DOCENTE) && rolActivo(ROL_DOCENTE) && clase.docenteId === cuentaActiva?.usuario))
     && ciclo?.iniciado && !ciclo?.cerrado;
   const enCaptura = edicionPlanTrabajo?.tipo === 'captura' && edicionPlanTrabajo.claseId === clase.id ? edicionPlanTrabajo : null;
   const semanaExamenes = semanaDeExamenes(ciclo, SEMANAS_CICLO);
@@ -90,23 +91,26 @@ export default function ClasePlanTrabajo() {
                     <span>{c.nombre}</span>
                     <span className="widget-clase-plan-criterio-porcentaje">{`${c.porcentaje} %`}</span>
                   </div>
-                  <p>{`${c.cantidad} registros de ${formatoPuntos(valorCasilla(c))} pts`}</p>
+                  <p>{casillasActivas(c, sinTarea) === c.cantidad ? `${c.cantidad} registros de ${formatoPuntos(valorCasilla(c, sinTarea))} pts` : `${casillasActivas(c, sinTarea)} de ${c.cantidad} activos · ${formatoPuntos(valorCasilla(c, sinTarea))} pts c/u`}</p>
                   <div className="widget-clase-plan-casillas">
                     {Array.from({ length: c.cantidad }, (_, i) => i + 1).map((numero) => {
                       const deCasilla = registros.filter((r) => r.criterio === c.nombre && r.numero === numero);
                       const entregaron = deCasilla.filter((r) => r.estatus === 'entregada').length;
                       const activa = enCaptura?.criterio === c.nombre && enCaptura?.numero === numero;
+                      const st = casillasSinTarea(sinTarea, c).has(numero);
+                      const vence = deCasilla.length > 0 ? venceCasilla(ciclo, deCasilla[0].fecha) : null;
+                      const vencida = !!vence && hoyLocal() > vence;
                       return (
                         <button
                           key={numero}
                           type="button"
-                          className={'widget-clase-plan-casilla' + (deCasilla.length > 0 ? ' widget-clase-plan-casilla-aplicada' : '') + (activa ? ' widget-clase-plan-casilla-activa' : '')}
+                          className={'widget-clase-plan-casilla' + (deCasilla.length > 0 ? ' widget-clase-plan-casilla-aplicada' : '') + (st ? ' widget-clase-plan-casilla-st' : '') + (vencida ? ' widget-clase-plan-casilla-vencida' : '') + (activa ? ' widget-clase-plan-casilla-activa' : '')}
                           disabled={!editable}
-                          title={deCasilla.length > 0 ? `${c.nombre} ${numero} · ${fechaCorta(deCasilla[0].fecha)} · ${entregaron} de ${alumnos.length} entregaron` : `${c.nombre} ${numero} · sin registrar`}
+                          title={st ? `${c.nombre} ${numero} · sin tarea: no cuenta` : deCasilla.length > 0 ? `${c.nombre} ${numero} · ${fechaCorta(deCasilla[0].fecha)} · ${entregaron} de ${alumnos.length} entregaron${vencida ? ` · venció el ${fechaCorta(vence)}` : ''}` : `${c.nombre} ${numero} · sin registrar`}
                           onClick={() => setEdicionPlanTrabajo({ tipo: 'captura', claseId: clase.id, criterio: c.nombre, numero })}
                         >
                           <span className="widget-clase-plan-casilla-numero">{numero}</span>
-                          <span className="widget-clase-plan-casilla-avance">{deCasilla.length > 0 ? `${entregaron}/${alumnos.length}` : '—'}</span>
+                          <span className="widget-clase-plan-casilla-avance">{st ? 'ST' : (deCasilla.length > 0 ? `${entregaron}/${alumnos.length}` : '—')}</span>
                         </button>
                       );
                     })}
@@ -124,6 +128,7 @@ export default function ClasePlanTrabajo() {
                   <th className="widget-clase-plan-alumno">Alumno</th>
                   {normales.map((c) => <th key={c.nombre}>{`${c.nombre} (${c.porcentaje} %)`}</th>)}
                   {criterios.filter((c) => c.tipo === TIPO_EXAMEN).map((c) => <th key={c.nombre}>{`Examen (${c.porcentaje} %)`}</th>)}
+                  <th>Acumulado</th>
                   <th className="widget-clase-plan-sugerida">Sugerida</th>
                 </tr>
               </thead>
@@ -134,17 +139,13 @@ export default function ClasePlanTrabajo() {
                   return (
                     <tr key={e.id}>
                       <td className="widget-clase-plan-alumno">{nombreCompleto(e)}</td>
-                      {normales.map((c) => {
-                        const pct = porcentaje(sugerida?.porCriterio?.find((p) => p.criterio === c.nombre));
-                        return <td key={c.nombre} className={pct !== null && pct < 70 ? 'widget-clase-plan-bajo' : undefined}>{pct === null ? '—' : `${pct} %`}</td>;
-                      })}
-                      {criterios.filter((c) => c.tipo === TIPO_EXAMEN).map((c) => {
-                        const pct = porcentaje(sugerida?.porCriterio?.find((p) => p.criterio === c.nombre));
-                        return <td key={c.nombre} className={pct === null ? 'widget-clase-plan-pendiente' : (pct < 70 ? 'widget-clase-plan-bajo' : undefined)}>{pct === null ? '—' : `${pct} %`}</td>;
-                      })}
+                      {[...normales, ...criterios.filter((c) => c.tipo === TIPO_EXAMEN)].map((c) => (
+                        <td key={c.nombre}>{`${puntos(sugerida?.porCriterio?.find((p) => p.criterio === c.nombre))} / ${c.porcentaje}`}</td>
+                      ))}
+                      <td className="widget-clase-plan-acumulado">{`${formatoPuntos(sugerida?.acumulado ?? 0)} %`}</td>
                       <td
                         className={'widget-clase-plan-sugerida' + (reprobada ? ' widget-clase-plan-reprobada' : '')}
-                        title={typeof sugerida?.exacta === 'number' ? `Exacta: ${sugerida.exacta}${sugerida.completa ? '' : ' · con los registros aplicados hasta hoy'}` : undefined}
+                        title={typeof sugerida?.exacta === 'number' ? `Exacta: ${sugerida.exacta} · acumulado sobre el 100 %` : undefined}
                       >
                         {textoSugerida(sugerida?.sugerida)}
                       </td>

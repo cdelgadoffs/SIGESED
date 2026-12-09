@@ -58,3 +58,4 @@ export const listarPlanTrabajo = () => noImplementado();
 export const guardarCriterios = () => noImplementado();
 export const eliminarExcepcionCriterios = () => noImplementado();
 export const registrarEntregas = () => noImplementado();
+export const marcarSinTarea = () => noImplementado();

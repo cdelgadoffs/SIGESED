@@ -154,3 +154,19 @@
   justify-content: flex-end;
   gap: 8px;
 }
+.widget-clase-plan-casilla-st {
+  border-style: dashed;
+  background: transparent;
+  opacity: 0.55;
+}
+.widget-clase-plan-casilla-st .widget-clase-plan-casilla-numero {
+  text-decoration: line-through;
+}
+.widget-clase-plan-acumulado {
+  font-weight: 600;
+}
+.widget-clase-plan-casilla-vencida {
+  border-color: #d6d6d6;
+  background: #f3f3f3;
+  color: #777;
+}

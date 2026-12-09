@@ -27,12 +27,13 @@ export default function PlanTrabajo() {
   const arriba = ALTO_TOPBAR + ALTO_CINTA;
   const { puede } = useAuth();
   const coordina = puede('planTrabajo', 'editar');
-  const enCriterios = coordina && registroSeleccionadoId === SELECCION_CRITERIOS;
+  const vistaCriterios = coordina && registroSeleccionadoId === SELECCION_CRITERIOS;
+  const enCriterios = vistaCriterios && edicionPlanTrabajo?.tipo === 'criterios';
   const enCaptura = edicionPlanTrabajo?.tipo === 'captura';
   const edicionAbierta = enCriterios || enCaptura;
 
   let contenido = <p style={{ margin: 0, fontSize: 13.5, color: '#888' }}>Elige una materia de la lista para registrar o consultar su avance.</p>;
-  if (enCriterios) contenido = <CriteriosDocente />;
+  if (vistaCriterios) contenido = <CriteriosDocente />;
   else if (registroSeleccionadoId === SELECCION_BITACORA && PLAN_TRABAJO.bitacora) contenido = <BitacoraCalificaciones />;
   else if (registroSeleccionadoId && registroSeleccionadoId !== SELECCION_CRITERIOS && registroSeleccionadoId !== SELECCION_BITACORA) contenido = <ClasePlanTrabajo />;
 
@@ -57,7 +58,6 @@ export default function PlanTrabajo() {
         izquierda={izquierdaSidebar3}
         arriba={arriba}
         badge={enCriterios ? 'Criterios de evaluación' : 'Registro de entregas'}
-        mostrarCerrar={!enCriterios}
         onCerrar={() => setEdicionPlanTrabajo(null)}
       >
         {enCriterios ? <FormularioCriterios /> : <CapturaEntregas />}

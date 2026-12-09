@@ -2,13 +2,19 @@ import { STORE_HOJA, obtener, guardar } from './db.js';
 
 export const PESTANA_CRITERIOS = 'Criterios';
 
-export const COLUMNAS_CRITERIOS = ['docenteId', 'docente', 'alcance', 'tipo', 'criterio', 'porcentaje', 'cantidad', 'version', 'actualizado'];
+export const COLUMNAS_CRITERIOS = ['docenteId', 'docente', 'alcance', 'tipo', 'criterio', 'porcentaje', 'cantidad', 'justificable', 'version', 'actualizado'];
 export const COLUMNAS_REGISTROS = ['docenteId', 'grupoId', 'materia', 'criterio', 'numero', 'estudianteId', 'matricula', 'alumno', 'grupo', 'estatus', 'aciertos', 'fecha', 'capturadaPor', 'modificadoPorTI', 'actualizado'];
+
+export const COLUMNAS_SIN_TAREA = ['docenteId', 'grupoId', 'materia', 'criterio', 'numero', 'capturadaPor', 'actualizado'];
 
 const NUMERICAS = new Set(['porcentaje', 'cantidad', 'version', 'numero', 'aciertos']);
 
 export function pestanaRegistros(cicloId) {
   return `Registros ${cicloId}`;
+}
+
+export function pestanaSinTarea(cicloId) {
+  return `Sin tarea ${cicloId}`;
 }
 
 function aObjeto(columnas, fila) {

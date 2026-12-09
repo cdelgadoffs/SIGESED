@@ -909,13 +909,12 @@ export const TIPO_EXAMEN = 'examen';
 export const CRITERIO_EXAMEN = 'Examen';
 
 export function docenteDelPlan(docenteIdPedido) {
-  const alcance = alcanceEscritura('planTrabajo');
+  alcanceEscritura('planTrabajo');
   const propio = usuarioActual().id;
-  if (alcance === 'propio') {
-    if (docenteIdPedido && docenteIdPedido !== propio) throw new ApiError('PERMISO_DENEGADO', 'Solo puedes registrar en tus propias materias.');
-    return propio;
-  }
-  return docenteIdPedido || propio;
+  if (esSuperusuario()) return docenteIdPedido || propio;
+  if (!sesion.roles.includes(ROL_DOCENTE)) throw new ApiError('PERMISO_DENEGADO', 'Solo el docente registra en su plan de trabajo.');
+  if (docenteIdPedido && docenteIdPedido !== propio) throw new ApiError('PERMISO_DENEGADO', 'Solo puedes registrar en tus propias materias: el plan de otro docente es de consulta.');
+  return propio;
 }
 
 export function exigirDocente(persona) {
@@ -924,13 +923,17 @@ export function exigirDocente(persona) {
   }
 }
 
+function porcentajeCriterio(valor, ceroPermitido) {
+  return typeof valor === 'number' && Number.isFinite(valor) && Math.abs(Math.round(valor * 100) - valor * 100) < 1e-6 && valor <= 100 && (ceroPermitido ? valor >= 0 : valor > 0);
+}
+
 export function prepararCriterios(lista) {
   if (!Array.isArray(lista) || lista.length < 2) throw falla('Define el porcentaje del examen y al menos otro criterio.');
   if (lista.length > MAX_CRITERIOS + 1) throw falla(`Se admiten máximo ${MAX_CRITERIOS} criterios además del examen.`);
   const examenes = lista.filter((c) => c?.tipo === TIPO_EXAMEN);
   if (examenes.length !== 1) throw falla('Todo conjunto de criterios lleva un examen, y solo uno.');
   const examen = examenes[0];
-  if (!Number.isInteger(examen.porcentaje) || examen.porcentaje < 0 || examen.porcentaje > 100) throw falla('El porcentaje del examen debe ser un entero del 0 al 100.');
+  if (!porcentajeCriterio(examen.porcentaje, true)) throw falla('El porcentaje del examen va del 0 al 100, con hasta dos decimales.');
   if (!Number.isInteger(examen.cantidad) || examen.cantidad < 1 || examen.cantidad > MAX_PREGUNTAS) throw falla(`El número de preguntas del examen debe ser un entero del 1 al ${MAX_PREGUNTAS}.`);
   const nombres = new Set([claveNombre(CRITERIO_EXAMEN)]);
   const otros = lista.filter((c) => c?.tipo !== TIPO_EXAMEN).map((c) => {
@@ -939,12 +942,13 @@ export function prepararCriterios(lista) {
     if (nombre.length > MAX_NOMBRE_CRITERIO) throw falla(`El nombre de un criterio admite máximo ${MAX_NOMBRE_CRITERIO} caracteres.`);
     if (nombres.has(claveNombre(nombre))) throw falla(`El criterio «${nombre}» está repetido o es el examen.`);
     nombres.add(claveNombre(nombre));
-    if (!Number.isInteger(c.porcentaje) || c.porcentaje < 1 || c.porcentaje > 100) throw falla(`El porcentaje de «${nombre}» debe ser un entero del 1 al 100.`);
+    if (!porcentajeCriterio(c.porcentaje, false)) throw falla(`El porcentaje de «${nombre}» debe ser mayor que 0 y hasta 100, con hasta dos decimales.`);
     if (!Number.isInteger(c.cantidad) || c.cantidad < 1 || c.cantidad > MAX_CASILLAS) throw falla(`La cantidad de «${nombre}» debe ser un entero del 1 al ${MAX_CASILLAS}.`);
-    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad };
+    if (c.justificable !== undefined && typeof c.justificable !== 'boolean') throw falla(`Indica si «${nombre}» se puede justificar.`);
+    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable !== false };
   });
-  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad }, ...otros];
-  const suma = limpios.reduce((t, c) => t + c.porcentaje, 0);
+  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad, justificable: false }, ...otros];
+  const suma = Math.round(limpios.reduce((t, c) => t + c.porcentaje, 0) * 100) / 100;
   if (suma !== 100) throw falla(`Los criterios deben sumar 100 %; suman ${suma} %.`);
   return limpios;
 }
@@ -959,7 +963,20 @@ export function criteriosEfectivos(filas, docenteId, materia) {
   const propias = filas.filter((f) => f.docenteId === docenteId);
   const excepcion = propias.filter((f) => f.alcance === materia);
   const usadas = excepcion.length > 0 ? excepcion : propias.filter((f) => f.alcance === ALCANCE_GLOBAL);
-  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad }));
+  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f) }));
+}
+
+export function esJustificable(fila) {
+  if ((fila.tipo || 'normal') === TIPO_EXAMEN) return false;
+  return fila.justificable !== false && fila.justificable !== 'false' && fila.justificable !== 'FALSE';
+}
+
+export const ESTATUS_JUSTIFICADA = 'justificada';
+export const ESTATUS_SIN_ENTREGA = 'sin-entrega';
+
+export function venceCasilla(ciclo, fecha) {
+  if (!fecha) return null;
+  return (ciclo?.semanas ?? []).find((s) => fecha >= s.inicio && fecha <= s.fin)?.fin ?? fecha;
 }
 
 export function exigirCicloDelPlan(ciclo) {
@@ -978,7 +995,27 @@ export function exigirSemanaExamenes(semana, hoy, fecha) {
   if (fecha < semana.inicio || fecha > semana.fin) throw falla(`La fecha del examen debe estar en la semana de exámenes (del ${semana.inicio} al ${semana.fin}).`);
 }
 
-export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalogo, hoy) {
+export function casillasActivas(criterio, sinTarea) {
+  const fuera = new Set(sinTarea.filter((s) => s.criterio === criterio.nombre && s.numero >= 1 && s.numero <= criterio.cantidad).map((s) => s.numero));
+  return criterio.cantidad - fuera.size;
+}
+
+export function prepararSinTarea(datos, criterios, sinTarea, registros) {
+  if (!datos || typeof datos !== 'object') throw falla('Faltan los datos de la tarea.');
+  const criterio = criterios.find((c) => c.nombre === datos.criterio);
+  if (!criterio) throw falla('El criterio no es de esta materia.');
+  if (criterio.tipo === TIPO_EXAMEN) throw falla('El examen no se marca como sin tarea.');
+  if (!Number.isInteger(datos.numero) || datos.numero < 1 || datos.numero > criterio.cantidad) throw falla(`«${criterio.nombre}» tiene ${criterio.cantidad} registros: elige del 1 al ${criterio.cantidad}.`);
+  if (typeof datos.sinTarea !== 'boolean') throw falla('Indica si la tarea queda sin tarea.');
+  const marcada = sinTarea.some((s) => s.criterio === criterio.nombre && s.numero === datos.numero);
+  if (datos.sinTarea && !marcada) {
+    if (registros.some((x) => x.criterio === criterio.nombre && x.numero === datos.numero)) throw falla('Esa tarea ya tiene entregas registradas: no puede quedar sin tarea.');
+    if (casillasActivas(criterio, sinTarea) <= 1) throw falla(`«${criterio.nombre}» debe conservar al menos una tarea.`);
+  }
+  return { criterio: criterio.nombre, numero: datos.numero, sinTarea: datos.sinTarea };
+}
+
+export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalogo, hoy, sinTarea = []) {
   if (!datos || typeof datos !== 'object') throw falla('Faltan los datos del registro.');
   const criterio = criterios.find((c) => c.nombre === datos.criterio);
   if (!criterio) throw falla('El criterio no es de esta materia.');
@@ -987,9 +1024,10 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
   if (!Number.isInteger(datos.numero) || datos.numero < 1 || datos.numero > maximo) {
     throw falla(examen ? 'El examen se registra una sola vez.' : `«${criterio.nombre}» tiene ${criterio.cantidad} registros: elige del 1 al ${criterio.cantidad}.`);
   }
-  const fecha = aIso(exigirFecha(datos.fecha, 'La fecha del registro'));
-  if (fecha > hoy) throw falla('La fecha del registro no puede ser futura.');
-  if (ciclo.fechaInicio && (fecha < ciclo.fechaInicio || fecha > ciclo.fechaFin)) {
+  if (!examen && sinTarea.some((s) => s.criterio === criterio.nombre && s.numero === datos.numero)) throw falla('Esa tarea está marcada como sin tarea: quita la marca para registrar entregas.');
+  const fecha = examen ? hoy : aIso(exigirFecha(datos.fecha, 'La fecha del registro'));
+  if (!examen && fecha > hoy) throw falla('La fecha del registro no puede ser futura.');
+  if (!examen && ciclo.fechaInicio && (fecha < ciclo.fechaInicio || fecha > ciclo.fechaFin)) {
     throw falla(`La fecha debe estar dentro del ciclo ${ciclo.id} (${ciclo.fechaInicio} a ${ciclo.fechaFin}).`);
   }
   if (!Array.isArray(datos.registros) || datos.registros.length === 0) throw falla('Marca el estatus de al menos un alumno.');
@@ -1000,6 +1038,7 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
     vistos.add(r.estudianteId);
     const estatus = estatusCatalogo.find((e) => e.id === r.estatus);
     if (!estatus) throw falla('El estatus de entrega no es válido.');
+    if (estatus.id === ESTATUS_JUSTIFICADA && !criterio.justificable) throw falla(examen ? 'El examen no se justifica: presentó o no presentó.' : `«${criterio.nombre}» no se puede justificar.`);
     let aciertos = null;
     if (examen && estatus.factor === 1) {
       if (!Number.isInteger(r.aciertos) || r.aciertos < 0 || r.aciertos > criterio.cantidad) throw falla(`Los aciertos del examen van de 0 a ${criterio.cantidad}.`);
@@ -1007,7 +1046,18 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
     }
     return { estudianteId: r.estudianteId, estatus: estatus.id, aciertos };
   });
-  return { criterio: criterio.nombre, examen, numero: datos.numero, fecha, registros };
+  return { criterio: criterio.nombre, examen, justificable: criterio.justificable, numero: datos.numero, fecha, registros };
+}
+
+export function exigirCasillaVigente(limpio, previos, vence, hoy) {
+  if (limpio.examen || previos.length === 0 || !vence || hoy <= vence) return limpio;
+  if (!limpio.justificable) throw falla(`Esta casilla venció el ${vence}: ya no se modifica.`);
+  limpio.registros.forEach((r) => {
+    const previo = previos.find((p) => p.estudianteId === r.estudianteId)?.estatus ?? ESTATUS_SIN_ENTREGA;
+    if (previo === r.estatus) return;
+    if (previo !== ESTATUS_SIN_ENTREGA || r.estatus !== ESTATUS_JUSTIFICADA) throw falla(`Esta casilla venció el ${vence}: solo se puede justificar a quien quedó sin entrega.`);
+  });
+  return { ...limpio, fecha: previos[0].fecha };
 }
 
 export function exigirAsistencia(requerida, estudiantesConAsistencia, registros) {
@@ -1021,31 +1071,30 @@ export function redondearCalificacion(valor) {
   return Math.min(CALIFICACION_MAXIMA, Math.max(CALIFICACION_MINIMA, Math.ceil(centesimas - 0.5)));
 }
 
-export function calificacionSugerida({ criterios, registros, estudianteId, estatusCatalogo, faltas = [], faltasParaNP }) {
+export function calificacionSugerida({ criterios, registros, sinTarea = [], estudianteId, estatusCatalogo, faltas = [], faltasParaNP }) {
   const base = { estudianteId, faltas: faltas.length };
-  if (faltasParaNP && faltas.length >= faltasParaNP) return { ...base, sugerida: SUGERIDA_NP, exacta: null, porCriterio: [], completa: true };
+  if (faltasParaNP && faltas.length >= faltasParaNP) return { ...base, sugerida: SUGERIDA_NP, exacta: null, porCriterio: [] };
   const diasFalta = new Set(faltas.map((f) => f.fecha));
+  const factorDe = (r) => estatusCatalogo.find((e) => e.id === r?.estatus)?.factor ?? 0;
   const porCriterio = criterios.map((c) => {
+    const fila = { criterio: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, cantidad: c.cantidad };
     if (c.tipo === TIPO_EXAMEN) {
-      const delExamen = registros.filter((r) => r.criterio === c.nombre);
-      const propio = delExamen.find((r) => r.estudianteId === estudianteId && !diasFalta.has(r.fecha));
-      const factor = estatusCatalogo.find((e) => e.id === propio?.estatus)?.factor ?? 0;
-      const fraccion = propio && factor === 1 ? (Number(propio.aciertos) || 0) / c.cantidad : factor;
-      const aplicado = delExamen.length > 0 && c.cantidad > 0;
-      return { criterio: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, cantidad: c.cantidad, aplicadas: aplicado ? 1 : 0, posible: aplicado ? c.porcentaje : 0, obtenido: aplicado ? c.porcentaje * fraccion : 0 };
+      const propio = registros.find((r) => r.criterio === c.nombre && r.estudianteId === estudianteId && !diasFalta.has(r.fecha));
+      const factor = factorDe(propio);
+      const fraccion = propio && factor === 1 && c.cantidad > 0 ? (Number(propio.aciertos) || 0) / c.cantidad : factor;
+      return { ...fila, activas: 1, valor: c.porcentaje, obtenido: c.porcentaje * fraccion };
     }
-    const valor = c.porcentaje / c.cantidad;
-    const delCriterio = registros.filter((r) => r.criterio === c.nombre && r.numero >= 1 && r.numero <= c.cantidad);
-    const aplicadas = new Set(delCriterio.map((r) => r.numero));
-    const obtenido = delCriterio.filter((r) => r.estudianteId === estudianteId && !diasFalta.has(r.fecha))
-      .reduce((t, r) => t + valor * (estatusCatalogo.find((e) => e.id === r.estatus)?.factor ?? 0), 0);
-    return { criterio: c.nombre, tipo: c.tipo, porcentaje: c.porcentaje, cantidad: c.cantidad, aplicadas: aplicadas.size, posible: aplicadas.size * valor, obtenido };
+    const activas = casillasActivas(c, sinTarea);
+    const valor = activas > 0 ? c.porcentaje / activas : 0;
+    const fuera = new Set(sinTarea.filter((s) => s.criterio === c.nombre).map((s) => s.numero));
+    const obtenido = registros.filter((r) => r.criterio === c.nombre && r.estudianteId === estudianteId && r.numero >= 1 && r.numero <= c.cantidad && !fuera.has(r.numero) && !diasFalta.has(r.fecha))
+      .reduce((t, r) => t + valor * factorDe(r), 0);
+    return { ...fila, activas, valor, obtenido };
   });
-  const posible = porCriterio.reduce((t, p) => t + p.posible, 0);
-  if (posible === 0) return { ...base, sugerida: null, exacta: null, porCriterio, completa: false };
-  const exacta = (porCriterio.reduce((t, p) => t + p.obtenido, 0) / posible) * 10;
-  const completa = porCriterio.every((p) => p.aplicadas === (p.tipo === TIPO_EXAMEN ? 1 : p.cantidad));
-  return { ...base, sugerida: redondearCalificacion(exacta), exacta: Math.round(exacta * 100) / 100, porCriterio, completa };
+  if (registros.length === 0) return { ...base, sugerida: null, exacta: null, acumulado: 0, porCriterio };
+  const acumulado = porCriterio.reduce((t, p) => t + p.obtenido, 0);
+  const exacta = acumulado / 10;
+  return { ...base, sugerida: redondearCalificacion(exacta), exacta: Math.round(exacta * 100) / 100, acumulado: Math.round(acumulado * 100) / 100, porCriterio };
 }
 
 export function aplicarSugeridas(calificaciones, anteriores, sugeridaDe, nombreDe) {

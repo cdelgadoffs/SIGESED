@@ -4,24 +4,25 @@ import CampoTexto from '../base/CampoTexto.jsx';
 import ListaExpandible from '../base/ListaExpandible.jsx';
 import BotonIcono from '../base/BotonIcono.jsx';
 import BotonS from '../base/BotonS.jsx';
+import Checkbox from '../base/Checkbox.jsx';
 import MarcoFormulario from './MarcoFormulario.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto } from '../../utils/registros.js';
 import { puedeImpartir } from '../../utils/inscripciones.js';
 import {
-  ALCANCE_GLOBAL, CRITERIO_EXAMEN, MAX_CASILLAS, MAX_PREGUNTAS, TIPO_EXAMEN, criteriosDe, criteriosValidos, docenteElegido, docentesDelPlan, excepcionesDe, formatoPuntos, sumaPorcentajes, valorCasilla,
+  ALCANCE_GLOBAL, CRITERIO_EXAMEN, TIPO_EXAMEN, criteriosDe, criteriosValidos, docenteElegido, docentesDelPlan, excepcionesDe, formatoPuntos, sumaPorcentajes, textoPorcentaje, valorCasilla,
 } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/FormularioCriterios.css';
 
-const FILA_VACIA = { tipo: 'normal', nombre: '', porcentaje: '', cantidad: '1' };
+const FILA_VACIA = { tipo: 'normal', nombre: '', porcentaje: '', cantidad: '1', justificable: true };
 
 function filasIniciales(criterios) {
   const examen = criterios.find((c) => c.tipo === TIPO_EXAMEN);
   const otros = criterios.filter((c) => c.tipo !== TIPO_EXAMEN);
   return [
     { tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen ? String(examen.porcentaje) : '', cantidad: examen?.cantidad ? String(examen.cantidad) : '' },
-    ...(otros.length > 0 ? otros.map((c) => ({ tipo: 'normal', nombre: c.nombre, porcentaje: String(c.porcentaje), cantidad: String(c.cantidad ?? 1) })) : [{ ...FILA_VACIA }]),
+    ...(otros.length > 0 ? otros.map((c) => ({ tipo: 'normal', nombre: c.nombre, porcentaje: String(c.porcentaje), cantidad: String(c.cantidad ?? 1), justificable: c.justificable !== false })) : [{ ...FILA_VACIA }]),
   ];
 }
 
@@ -55,7 +56,7 @@ function Formulario({ docenteId, alcanceInicial }) {
     try {
       await guardarCriterios(docenteId, alcance, filas.map((f) => (f.tipo === TIPO_EXAMEN
         ? { tipo: TIPO_EXAMEN, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad) }
-        : { tipo: 'normal', nombre: f.nombre, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad) })));
+        : { tipo: 'normal', nombre: f.nombre, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad), justificable: f.justificable })));
       setEdicionPlanTrabajo(null);
       setOcupado(false);
     } catch (e) {
@@ -70,9 +71,9 @@ function Formulario({ docenteId, alcanceInicial }) {
     setEdicionPlanTrabajo(null);
   }
 
-  let aviso = `Suman ${suma} %`;
-  if (suma < 100) aviso += ` · faltan ${100 - suma} %`;
-  if (suma > 100) aviso += ` · sobran ${suma - 100} %`;
+  let aviso = `Suman ${formatoPuntos(suma)} %`;
+  if (suma < 100) aviso += ` · faltan ${formatoPuntos(100 - suma)} %`;
+  if (suma > 100) aviso += ` · sobran ${formatoPuntos(suma - 100)} %`;
 
   return (
     <MarcoFormulario
@@ -94,36 +95,44 @@ function Formulario({ docenteId, alcanceInicial }) {
           ) : <p className="widget-formulario-criterios-nota">Todas las materias del docente en este ciclo ya tienen excepción.</p>}
         </CampoFormulario>
       )}
-      <CampoFormulario etiqueta="Criterios, porcentaje y cantidad de registros" requerido>
+      <CampoFormulario etiqueta="Criterios de evaluación" requerido>
         <div className="widget-formulario-criterios-filas">
-          <div className="widget-formulario-criterios-titulos">
-            <span>Criterio</span><span>%</span><span>Cantidad</span><span>Vale c/u</span><span />
-          </div>
           {filas.map((f, i) => {
             const examen = f.tipo === TIPO_EXAMEN;
             const valor = valorCasilla(f);
             return (
-              <div key={i} className={'widget-formulario-criterios-fila' + (examen ? ' widget-formulario-criterios-examen' : '')}>
-                <div className="widget-formulario-criterios-nombre">
-                  {examen && <span className="widget-formulario-criterios-etiqueta">Cantidad = número de preguntas</span>}
-                  <CampoTexto value={f.nombre} disabled={examen} placeholder="Ej. Tareas, Actividades de clase…" ariaLabel={`Criterio ${i + 1}`} onChange={(v) => cambiarFila(i, { nombre: v })} />
+              <div key={i} className={'widget-formulario-criterios-tarjeta' + (examen ? ' widget-formulario-criterios-examen' : '')}>
+                <div className="widget-formulario-criterios-cabeza">
+                  <CampoTexto value={f.nombre} disabled={examen} placeholder="Nombre del criterio (ej. Tareas)" ariaLabel={`Criterio ${i + 1}`} onChange={(v) => cambiarFila(i, { nombre: v })} />
+                  {examen
+                    ? <span className="widget-formulario-criterios-candado" title="El examen es fijo"><i className="ri-lock-line" /></span>
+                    : <BotonIcono icono="ri-close-line" ariaLabel="Quitar criterio" disabled={filas.length <= 2} onClick={() => setFilas((x) => x.filter((_, j) => j !== i))} />}
                 </div>
-                <div className="widget-formulario-criterios-numero">
-                  <CampoTexto tipo="number" value={f.porcentaje} placeholder="%" ariaLabel={`Porcentaje de ${f.nombre || `criterio ${i + 1}`}`} onChange={(v) => cambiarFila(i, { porcentaje: soloDigitos(v, 3) })} />
+                <div className="widget-formulario-criterios-datos">
+                  <label className="widget-formulario-criterios-dato">
+                    <span>Porcentaje</span>
+                    <div className="widget-formulario-criterios-unidad">
+                      <CampoTexto value={f.porcentaje} placeholder="0" ariaLabel={`Porcentaje de ${f.nombre || `criterio ${i + 1}`}`} onChange={(v) => cambiarFila(i, { porcentaje: textoPorcentaje(v) })} />
+                      <em>%</em>
+                    </div>
+                  </label>
+                  <label className="widget-formulario-criterios-dato">
+                    <span>{examen ? 'Preguntas' : 'Registros'}</span>
+                    <CampoTexto
+                      value={f.cantidad}
+                      placeholder="0"
+                      ariaLabel={examen ? 'Número de preguntas del examen' : `Cantidad de registros de ${f.nombre || `criterio ${i + 1}`}`}
+                      onChange={(v) => cambiarFila(i, { cantidad: soloDigitos(v, examen ? 3 : 2) })}
+                    />
+                  </label>
+                  <div className="widget-formulario-criterios-dato">
+                    <span>{examen ? 'Por acierto' : 'Vale c/u'}</span>
+                    <strong className="widget-formulario-criterios-valor">{valor ? `${formatoPuntos(valor)} pts` : '—'}</strong>
+                  </div>
                 </div>
-                <div className="widget-formulario-criterios-numero">
-                  <CampoTexto
-                    tipo="number"
-                    value={f.cantidad}
-                    placeholder={examen ? 'Preg.' : ''}
-                    ariaLabel={examen ? 'Número de preguntas del examen' : `Cantidad de registros de ${f.nombre || `criterio ${i + 1}`}`}
-                    onChange={(v) => cambiarFila(i, { cantidad: soloDigitos(v, examen ? 3 : 2) })}
-                  />
-                </div>
-                <span className="widget-formulario-criterios-valor" title={examen ? 'Puntos por pregunta' : 'Puntos por registro'}>{valor ? `${formatoPuntos(valor)}${examen ? '/preg.' : ' pts'}` : '—'}</span>
                 {examen
-                  ? <span className="widget-formulario-criterios-candado" title="El examen es fijo"><i className="ri-lock-line" /></span>
-                  : <BotonIcono icono="ri-close-line" ariaLabel="Quitar criterio" disabled={filas.length <= 2} onClick={() => setFilas((x) => x.filter((_, j) => j !== i))} />}
+                  ? <p className="widget-formulario-criterios-pista">Se captura con los aciertos de cada alumno en la semana de exámenes.</p>
+                  : <Checkbox checked={f.justificable} label="Se puede justificar (vale 50 %)" onChange={(v) => cambiarFila(i, { justificable: v })} />}
               </div>
             );
           })}
@@ -132,7 +141,6 @@ function Formulario({ docenteId, alcanceInicial }) {
           <BotonS variant="claro" onClick={() => setFilas((x) => [...x, { ...FILA_VACIA }])}>Agregar criterio</BotonS>
           <span className={suma === 100 ? 'widget-formulario-criterios-suma-ok' : 'widget-formulario-criterios-suma'}>{aviso}</span>
         </div>
-        <p className="widget-formulario-criterios-nota">{`Examen: no se renombra ni se quita; su cantidad es el número de preguntas (1 a ${MAX_PREGUNTAS}) y se captura con los aciertos de cada alumno, solo en la semana de exámenes. Demás criterios: la cantidad es el número de registros (1 a ${MAX_CASILLAS}) y divide su porcentaje entre ellos.`}</p>
       </CampoFormulario>
     </MarcoFormulario>
   );

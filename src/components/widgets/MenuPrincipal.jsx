@@ -31,7 +31,7 @@ const ITEMS_MENU_PRINCIPAL = [
     nivelSecciones: 'editar',
     secciones: [
       { id: 'criterios', nombre: 'Criterios de evaluación' },
-      { id: 'bitacora', nombre: 'Bitácora de calificaciones' },
+      { id: 'bitacora', nombre: 'Bitácora de calificaciones', agregar: false },
     ],
   },
   { id: 'evaluaciones', label: 'Registro de evaluaciones', icono: 'ri-file-edit-line' },
@@ -40,7 +40,7 @@ const ITEMS_MENU_PRINCIPAL = [
 export default function MenuPrincipal() {
   const registros = useRegistros();
   const { puede } = useAuth();
-  const { vistaActual, setVistaActual, abrirNuevoRegistro, registrosAbierto, setRegistrosAbierto, planTrabajoAbierto, setPlanTrabajoAbierto, registroSeleccionadoId, setRegistroSeleccionadoId } = useUI();
+  const { setEdicionPlanTrabajo, vistaActual, setVistaActual, abrirNuevoRegistro, registrosAbierto, setRegistrosAbierto, planTrabajoAbierto, setPlanTrabajoAbierto, registroSeleccionadoId, setRegistroSeleccionadoId } = useUI();
 
   function irA(vista) {
     setVistaActual(vista);
@@ -51,6 +51,11 @@ export default function MenuPrincipal() {
   function irASeccion(item, seccion) {
     if (vistaActual !== item.id) setVistaActual(item.id);
     setRegistroSeleccionadoId(seccion);
+  }
+
+  function agregarEnSeccion(item, seccion) {
+    irASeccion(item, seccion);
+    setEdicionPlanTrabajo({ tipo: 'criterios', alcance: 'global' });
   }
 
   function alternarSecciones(item, activo) {
@@ -84,7 +89,7 @@ export default function MenuPrincipal() {
         if (item.secciones && puede(item.id, item.nivelSecciones)) {
           const activo = vistaActual === item.id;
           return (
-            <div key={item.id}>
+            <div key={item.id} className="widget-menu-principal-secciones">
               <BotonSeleccionableMenu icono={item.icono} activo={activo} expandible expandido={planTrabajoAbierto} onClick={() => alternarSecciones(item, activo)}>
                 {item.label}
               </BotonSeleccionableMenu>
@@ -93,6 +98,8 @@ export default function MenuPrincipal() {
                   items={item.secciones}
                   activoId={activo ? registroSeleccionadoId : null}
                   onSeleccionar={(id) => irASeccion(item, id)}
+                  onAgregar={(id) => agregarEnSeccion(item, id)}
+                  iconoAgregar="+"
                 />
               )}
             </div>

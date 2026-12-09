@@ -57,4 +57,5 @@ export const {
   guardarCriterios,
   eliminarExcepcionCriterios,
   registrarEntregas,
+  marcarSinTarea,
 } = implementacion;

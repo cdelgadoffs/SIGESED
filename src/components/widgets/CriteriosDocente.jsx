@@ -19,7 +19,7 @@ function ListaCriterios({ criterios }) {
           <span className="widget-criterios-docente-detalle">
             {c.tipo === TIPO_EXAMEN
               ? (c.cantidad ? `${c.cantidad} preguntas × ${formatoPuntos(valorCasilla(c))} pts · semana de exámenes` : 'Falta el número de preguntas')
-              : `${c.cantidad} registros × ${formatoPuntos(valorCasilla(c))} pts`}
+              : `${c.cantidad} registros × ${formatoPuntos(valorCasilla(c))} pts${c.justificable ? ' · justificable' : ' · sin justificación'}`}
           </span>
           <span className="widget-criterios-docente-barra"><span style={{ width: `${c.porcentaje}%` }} /></span>
           <span className="widget-criterios-docente-porcentaje">{`${c.porcentaje} %`}</span>
@@ -37,9 +37,9 @@ export default function CriteriosDocente() {
   const persona = PERSONAL.find((p) => p.id === docenteId);
   const globales = criteriosDe(PLAN_TRABAJO.criterios, docenteId, ALCANCE_GLOBAL);
   const excepciones = excepcionesDe(PLAN_TRABAJO.criterios, docenteId);
-  const enEdicion = edicionPlanTrabajo?.tipo === 'criterios' ? edicionPlanTrabajo.alcance : ALCANCE_GLOBAL;
+  const enEdicion = edicionPlanTrabajo?.tipo === 'criterios' ? edicionPlanTrabajo.alcance : undefined;
   const nombreMateria = (id) => MATERIAS.find((m) => m.id === id)?.nombre ?? id;
-  const editar = (alcance) => setEdicionPlanTrabajo(alcance === ALCANCE_GLOBAL ? null : { tipo: 'criterios', alcance });
+  const editar = (alcance) => setEdicionPlanTrabajo({ tipo: 'criterios', alcance });
   const claseCard = (alcance) => (enEdicion === alcance ? 'widget-criterios-docente-editando' : undefined);
 
   if (docentes.length === 0) return <p className="widget-criterios-docente-mensaje widget-criterios-docente">Aún no hay docentes activos con rol Docente.</p>;
@@ -49,7 +49,6 @@ export default function CriteriosDocente() {
       <div className="widget-criterios-docente-cabecera">
         <div>
           <h2>Criterios de evaluación</h2>
-          <p>Los define Coordinación. Los globales aplican a todas las materias del docente; una excepción los reemplaza en una materia. El examen es fijo: solo cambia su porcentaje.</p>
         </div>
         <div className="widget-criterios-docente-selector">
           <ListaExpandible
@@ -71,7 +70,7 @@ export default function CriteriosDocente() {
           </div>
           {globales.length > 0
             ? <ListaCriterios criterios={globales} />
-            : <p className="widget-criterios-docente-vacio">{`${nombreCompleto(persona)} aún no tiene criterios: defínelos en el panel de la derecha.`}</p>}
+            : <p className="widget-criterios-docente-vacio">{`${nombreCompleto(persona)} aún no tiene criterios: defínelos con el lápiz o con «+» en Criterios de evaluación.`}</p>}
         </Card>
       </div>
       <div className="widget-criterios-docente-seccion">
