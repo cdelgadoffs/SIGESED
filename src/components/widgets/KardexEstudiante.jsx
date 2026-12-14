@@ -33,9 +33,11 @@ export default function KardexEstudiante() {
 }
 
 function Kardex({ alumno }) {
-  const { GRUPOS, KARDEX, MATERIAS, PROGRAMAS_EDUCATIVOS, MODALIDADES, TIEMPOS, eliminarCalificacionKardex } = useRegistros();
-  const { abrirEdicionRegistro, sidebar3Abierto } = useUI();
-  const puedeEditar = useAuth().puede('kardex', 'editar');
+  const { GRUPOS, KARDEX, MATERIAS, PROGRAMAS_EDUCATIVOS, MODALIDADES, TIEMPOS, eliminarCalificacionKardex, seleccionarCiclo } = useRegistros();
+  const { abrirEdicionRegistro, sidebar3Abierto, abrirEvaluacion } = useUI();
+  const { puede } = useAuth();
+  const puedeEditar = puede('kardex', 'editar');
+  const corrigeCiclo = puede('evaluaciones', 'propio');
   const { contenedorRef, thumb, onScroll, onArrastrarThumb } = useScrollbarPersonalizada();
   const [filtro, setFiltro] = useState(TODOS);
   const [alternados, setAlternados] = useState(() => new Set());
@@ -134,6 +136,19 @@ function Kardex({ alumno }) {
                                 onEditar={() => abrirEdicionRegistro(m.registroId)}
                                 onEliminar={() => eliminarCalificacionKardex(m.registroId)}
                               />
+                              </div>
+                            )}
+                            {corrigeCiclo && m.cicloId && !m.registroId && !sidebar3Abierto && (
+                              <div className="widget-kardex-estudiante-opciones">
+                                <button
+                                  type="button"
+                                  className="widget-kardex-estudiante-ir-ciclo"
+                                  title={`Corregir en Registro de evaluaciones (ciclo ${m.cicloId})`}
+                                  aria-label={`Corregir ${materia?.nombre ?? m.materia} en Registro de evaluaciones`}
+                                  onClick={() => { seleccionarCiclo(m.cicloId); abrirEvaluacion(alumno, m.materia); }}
+                                >
+                                  <i className="ri-pencil-line"></i>
+                                </button>
                               </div>
                             )}
                           </td>

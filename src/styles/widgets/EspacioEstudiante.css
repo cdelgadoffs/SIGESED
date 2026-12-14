@@ -1,0 +1,204 @@
+.widget-espacio-estudiante {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.widget-espacio-estudiante-aviso {
+  margin: 0;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: #eef4fb;
+  font-size: 13.5px;
+  color: #1f4e79;
+}
+.widget-espacio-estudiante-seccion {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.widget-espacio-estudiante-dia {
+  align-self: flex-start;
+  padding: 3px 12px;
+  border-radius: 12px;
+  background: #e5e7eb;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2933;
+}
+.widget-espacio-estudiante-tarjeta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border: 1px solid #e3e6ea;
+  border-left: 5px solid #9ca3af;
+  border-radius: 12px;
+  background: #fff;
+}
+.widget-espacio-estudiante-fila {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  border-left-color: #0078d4;
+}
+.widget-espacio-estudiante-hora {
+  font-size: 12.5px;
+  font-weight: 700;
+  color: #4b5563;
+}
+.widget-espacio-estudiante-titulo {
+  font-size: 14.5px;
+  font-weight: 600;
+  color: #1f2933;
+}
+.widget-espacio-estudiante-detalle {
+  font-size: 12.5px;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-calificacion {
+  flex-shrink: 0;
+  min-width: 38px;
+  padding: 4px 8px;
+  border-radius: 8px;
+  background: #e6f4ea;
+  color: #1e7b34;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: center;
+}
+.widget-espacio-estudiante-reprobada {
+  background: #fdecea;
+  color: #c62828;
+}
+.widget-espacio-estudiante-leyenda {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 14px;
+  font-size: 12px;
+  color: #4b5563;
+}
+.widget-espacio-estudiante-leyenda span {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+.widget-espacio-estudiante-leyenda .widget-espacio-estudiante-punto {
+  width: 12px;
+  height: 12px;
+  min-width: 12px;
+  font-size: 0;
+}
+.widget-espacio-estudiante-materia {
+  border: 1px solid #e3e6ea;
+  border-radius: 12px;
+  background: #fff;
+  overflow: hidden;
+}
+.widget-espacio-estudiante-materia-cabecera {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: transparent;
+  text-align: left;
+  cursor: pointer;
+  font: inherit;
+}
+.widget-espacio-estudiante-materia-cabecera > i {
+  font-size: 18px;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-textos {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.widget-espacio-estudiante-vacio {
+  margin: 0;
+  padding: 0 14px 14px;
+  font-size: 13px;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-criterios {
+  display: grid;
+  grid-template-columns: 1fr;
+  gap: 10px;
+  padding: 0 14px 14px;
+}
+.widget-espacio-estudiante-criterio {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 10px 12px;
+  border: 1px solid #e3e6ea;
+  border-top: 3px solid #0078d4;
+  border-radius: 8px;
+  background: #fafafa;
+}
+.widget-espacio-estudiante-examen {
+  border-top-color: #7b4fc4;
+}
+.widget-espacio-estudiante-criterio-nombre {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1f2933;
+}
+.widget-espacio-estudiante-examen-texto {
+  margin-top: auto;
+  font-size: 13px;
+  font-weight: 600;
+  color: #5b3a99;
+}
+.widget-espacio-estudiante-puntos {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 10px;
+}
+.widget-espacio-estudiante-registro {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+}
+.widget-espacio-estudiante-registro-semana {
+  font-size: 10px;
+  font-weight: 600;
+  color: #9ca3af;
+}
+.widget-espacio-estudiante-punto {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border-radius: 50%;
+  font-size: 11.5px;
+  font-weight: 700;
+  color: #fff;
+  box-sizing: border-box;
+}
+.widget-espacio-estudiante-entregada {
+  background: #2e8b57;
+}
+.widget-espacio-estudiante-justificada {
+  background: #e08a1e;
+}
+.widget-espacio-estudiante-sin-entrega {
+  background: #d32f2f;
+}
+.widget-espacio-estudiante-pendiente {
+  background: #d9dde2;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-st {
+  border: 1.5px dashed #9ca3af;
+  background: transparent;
+  color: #9ca3af;
+  text-decoration: line-through;
+}

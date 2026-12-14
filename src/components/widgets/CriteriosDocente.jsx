@@ -19,7 +19,7 @@ function ListaCriterios({ criterios }) {
           <span className="widget-criterios-docente-detalle">
             {c.tipo === TIPO_EXAMEN
               ? (c.cantidad ? `${c.cantidad} preguntas × ${formatoPuntos(valorCasilla(c))} pts · semana de exámenes` : 'Falta el número de preguntas')
-              : `${c.cantidad} registros × ${formatoPuntos(valorCasilla(c))} pts${c.justificable ? ' · justificable' : ' · sin justificación'}`}
+              : `${c.cantidad} registros × ${formatoPuntos(valorCasilla(c))} pts${c.justificable ? ' · justificable' : ' · sin justificación'}${c.entregaProgramada ? ' · entrega programada' : ''}`}
           </span>
           <span className="widget-criterios-docente-barra"><span style={{ width: `${c.porcentaje}%` }} /></span>
           <span className="widget-criterios-docente-porcentaje">{`${c.porcentaje} %`}</span>

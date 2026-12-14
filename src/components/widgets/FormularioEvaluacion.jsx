@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import CampoFormulario from '../base/CampoFormulario.jsx';
 import CampoTexto from '../base/CampoTexto.jsx';
 import Checkbox from '../base/Checkbox.jsx';
@@ -36,6 +36,12 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
   const [restaurado, setRestaurado] = useState(false);
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(false);
+  const { materiaResaltada } = useUI();
+  const resaltadaRef = useRef(null);
+
+  useEffect(() => {
+    resaltadaRef.current?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [materiaResaltada, restaurado]);
 
   useEffect(() => {
     let cancelado = false;
@@ -141,7 +147,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
             }
             const sugerida = sugeridaDeMateria(m.id);
             return (
-              <div key={m.id} className="widget-formulario-evaluacion-bloque">
+              <div key={m.id} ref={m.id === materiaResaltada ? resaltadaRef : undefined} className={'widget-formulario-evaluacion-bloque' + (m.id === materiaResaltada ? ' widget-formulario-evaluacion-resaltada' : '')}>
               <div className="widget-formulario-evaluacion-materia">
                 <Checkbox checked={marcada} label={m.nombre} onChange={(v) => marcar(m.id, v)} />
                 {sugerida !== null && (

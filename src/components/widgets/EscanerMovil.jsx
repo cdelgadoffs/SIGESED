@@ -3,6 +3,7 @@ import BotonFlotante from '../base/BotonFlotante.jsx';
 import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import CamaraQR from './CamaraQR.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { esEstudiante } from '../../utils/permisos.js';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto } from '../../utils/registros.js';
@@ -14,14 +15,14 @@ const ACCIONES_ESCANEO = [
 ];
 
 export default function EscanerMovil() {
-  const { puede } = useAuth();
+  const { puede, rolesSesion } = useAuth();
   const { ESTUDIANTES, PERSONAL, GRUPOS } = useRegistros();
   const { setVistaActual, setRegistroSeleccionadoId } = useUI();
   const [abierto, setAbierto] = useState(false);
   const [leido, setLeido] = useState(null);
 
   const permitidas = ACCIONES_ESCANEO.filter((a) => puede(a.modulo, a.nivel));
-  if (permitidas.length === 0) return null;
+  if (permitidas.length === 0 || esEstudiante(rolesSesion)) return null;
 
   function identificar(texto) {
     const codigo = texto.trim();

@@ -136,8 +136,16 @@ export function sesionDeTokenGoogle(token, cliente, personal, estudiantes, roles
       proveedor: 'google',
     };
   }
-  if (estudiantes.some((e) => (e.correo ?? '').toLowerCase() === correo && e.activo !== false)) {
-    throw new ApiError('PERMISO_DENEGADO', 'El acceso para estudiantes estará disponible próximamente.');
+  const alumno = estudiantes.find((e) => (e.correo ?? '').toLowerCase() === correo && e.activo !== false);
+  if (alumno) {
+    return {
+      usuario: alumno.id,
+      nombre: [alumno.nombre, alumno.primerApellido].filter(Boolean).join(' ') || datos.name || '',
+      correo,
+      roles: [ROL_ESTUDIANTE],
+      permisosPorRol: permisosPorRol([ROL_ESTUDIANTE], rolesCatalogo),
+      proveedor: 'google',
+    };
   }
   throw new ApiError('NO_REGISTRADO', 'Tu cuenta no está registrada en SIGESED.');
 }
@@ -184,8 +192,8 @@ function validarLista(def, valor, catalogos) {
 }
 
 export function validarRolesAsignables(roles, catalogos) {
-  const externo = (catalogos.roles || []).find((r) => roles.includes(r.id) && r.asignacion === 'entra-id');
-  if (externo) throw falla(`El rol «${externo.nombre}» no se asigna en el registro: lo otorga Microsoft Entra ID al iniciar sesión.`);
+  const externo = (catalogos.roles || []).find((r) => roles.includes(r.id) && r.asignacion !== 'registro');
+  if (externo) throw falla(`El rol «${externo.nombre}» no se asigna en el registro: se otorga al iniciar sesión.`);
 }
 
 export function validarRolesDisponibles(roles, otros, catalogos) {
@@ -945,9 +953,10 @@ export function prepararCriterios(lista) {
     if (!porcentajeCriterio(c.porcentaje, false)) throw falla(`El porcentaje de «${nombre}» debe ser mayor que 0 y hasta 100, con hasta dos decimales.`);
     if (!Number.isInteger(c.cantidad) || c.cantidad < 1 || c.cantidad > MAX_CASILLAS) throw falla(`La cantidad de «${nombre}» debe ser un entero del 1 al ${MAX_CASILLAS}.`);
     if (c.justificable !== undefined && typeof c.justificable !== 'boolean') throw falla(`Indica si «${nombre}» se puede justificar.`);
-    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable !== false };
+    if (c.entregaProgramada !== undefined && typeof c.entregaProgramada !== 'boolean') throw falla(`Indica si «${nombre}» tiene entrega programada.`);
+    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable !== false, entregaProgramada: c.entregaProgramada === true };
   });
-  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad, justificable: false }, ...otros];
+  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad, justificable: false, entregaProgramada: false }, ...otros];
   const suma = Math.round(limpios.reduce((t, c) => t + c.porcentaje, 0) * 100) / 100;
   if (suma !== 100) throw falla(`Los criterios deben sumar 100 %; suman ${suma} %.`);
   return limpios;
@@ -963,7 +972,7 @@ export function criteriosEfectivos(filas, docenteId, materia) {
   const propias = filas.filter((f) => f.docenteId === docenteId);
   const excepcion = propias.filter((f) => f.alcance === materia);
   const usadas = excepcion.length > 0 ? excepcion : propias.filter((f) => f.alcance === ALCANCE_GLOBAL);
-  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f) }));
+  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f), entregaProgramada: esEntregaProgramada(f) }));
 }
 
 export function esJustificable(fila) {
@@ -971,13 +980,62 @@ export function esJustificable(fila) {
   return fila.justificable !== false && fila.justificable !== 'false' && fila.justificable !== 'FALSE';
 }
 
+export function esEntregaProgramada(fila) {
+  if ((fila.tipo || 'normal') === TIPO_EXAMEN) return false;
+  return fila.entregaProgramada === true || fila.entregaProgramada === 'true' || fila.entregaProgramada === 'TRUE';
+}
+
+export const SEMANAS_DE_CLASE = 6;
+
+export function semanaPorOmision(numero, cantidad) {
+  return Math.min(SEMANAS_DE_CLASE, Math.floor(((numero - 1) * SEMANAS_DE_CLASE) / cantidad) + 1);
+}
+
+function sumarDias(iso, dias) {
+  const d = new Date(`${iso}T00:00:00Z`);
+  d.setUTCDate(d.getUTCDate() + dias);
+  return d.toISOString().slice(0, 10);
+}
+
+export function diaDeEntrega(dias, diaInicioSemana) {
+  const desde = (d) => (d - diaInicioSemana + 7) % 7;
+  if (!dias || dias.length === 0) return (diaInicioSemana + 6) % 7;
+  return [...dias].sort((a, b) => desde(a) - desde(b))[0];
+}
+
+export function plazosDeClase(criterios, ciclo, programacion, dias) {
+  const inicioSemana = ciclo?.diaInicioSemana ?? 0;
+  const filaDia = programacion.find((p) => p.criterio === '' && p.dia !== '' && p.dia !== null);
+  const dia = filaDia ? filaDia.dia : diaDeEntrega(dias, inicioSemana);
+  const casillas = criterios.filter((c) => c.tipo !== TIPO_EXAMEN).flatMap((c) => Array.from({ length: c.cantidad }, (_, i) => i + 1).map((numero) => {
+    const fila = programacion.find((p) => p.criterio === c.nombre && p.numero === numero && p.semana);
+    const semana = fila ? fila.semana : semanaPorOmision(numero, c.cantidad);
+    const s = (ciclo?.semanas ?? []).find((x) => x.numero === semana);
+    const base = { criterio: c.nombre, numero, semana, reprogramada: !!fila, entregaProgramada: c.entregaProgramada };
+    if (!s) return { ...base, abre: null, cierra: null };
+    if (!c.entregaProgramada) return { ...base, abre: s.inicio, cierra: s.fin };
+    const abre = sumarDias(s.inicio, (dia - inicioSemana + 7) % 7);
+    return { ...base, abre, cierra: sumarDias(abre, 7) };
+  }));
+  return { dia, diaPersonalizado: !!filaDia, casillas };
+}
+
+export function prepararProgramacion(datos, criterios, plazo, ciclo, hoy, superusuario) {
+  const criterio = criterios.find((c) => c.nombre === datos?.criterio);
+  if (!criterio || criterio.tipo === TIPO_EXAMEN) throw falla('El criterio no se programa: elige uno de la materia que no sea el examen.');
+  if (!Number.isInteger(datos.numero) || datos.numero < 1 || datos.numero > criterio.cantidad) throw falla(`«${criterio.nombre}» tiene ${criterio.cantidad} registros.`);
+  if (!Number.isInteger(datos.semana) || datos.semana < 1 || datos.semana > SEMANAS_DE_CLASE) throw falla(`La semana va de 1 a ${SEMANAS_DE_CLASE}.`);
+  const destino = (ciclo?.semanas ?? []).find((s) => s.numero === datos.semana);
+  if (!destino) throw falla('El ciclo no tiene esa semana configurada.');
+  if (!superusuario) {
+    if (plazo?.abre && hoy >= plazo.abre) throw falla('Este registro ya empezó: solo se reprograma antes de que se abra.');
+    if (hoy >= destino.inicio) throw falla('Solo se programa hacia semanas que aún no empiezan.');
+  }
+  return { criterio: criterio.nombre, numero: datos.numero, semana: datos.semana };
+}
+
 export const ESTATUS_JUSTIFICADA = 'justificada';
 export const ESTATUS_SIN_ENTREGA = 'sin-entrega';
-
-export function venceCasilla(ciclo, fecha) {
-  if (!fecha) return null;
-  return (ciclo?.semanas ?? []).find((s) => fecha >= s.inicio && fecha <= s.fin)?.fin ?? fecha;
-}
 
 export function exigirCicloDelPlan(ciclo) {
   if (!ciclo.iniciado) throw falla(`El ciclo ${ciclo.id} aún no se inicia: el plan de trabajo se registra en un ciclo iniciado.`);
@@ -1025,11 +1083,7 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
     throw falla(examen ? 'El examen se registra una sola vez.' : `«${criterio.nombre}» tiene ${criterio.cantidad} registros: elige del 1 al ${criterio.cantidad}.`);
   }
   if (!examen && sinTarea.some((s) => s.criterio === criterio.nombre && s.numero === datos.numero)) throw falla('Esa tarea está marcada como sin tarea: quita la marca para registrar entregas.');
-  const fecha = examen ? hoy : aIso(exigirFecha(datos.fecha, 'La fecha del registro'));
-  if (!examen && fecha > hoy) throw falla('La fecha del registro no puede ser futura.');
-  if (!examen && ciclo.fechaInicio && (fecha < ciclo.fechaInicio || fecha > ciclo.fechaFin)) {
-    throw falla(`La fecha debe estar dentro del ciclo ${ciclo.id} (${ciclo.fechaInicio} a ${ciclo.fechaFin}).`);
-  }
+  const fecha = hoy;
   if (!Array.isArray(datos.registros) || datos.registros.length === 0) throw falla('Marca el estatus de al menos un alumno.');
   const vistos = new Set();
   const registros = datos.registros.map((r) => {
@@ -1049,15 +1103,18 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
   return { criterio: criterio.nombre, examen, justificable: criterio.justificable, numero: datos.numero, fecha, registros };
 }
 
-export function exigirCasillaVigente(limpio, previos, vence, hoy) {
-  if (limpio.examen || previos.length === 0 || !vence || hoy <= vence) return limpio;
-  if (!limpio.justificable) throw falla(`Esta casilla venció el ${vence}: ya no se modifica.`);
+export function exigirCasillaVigente(limpio, previos, plazo, hoy) {
+  if (limpio.examen) return limpio;
+  if (!plazo?.abre) throw falla('El ciclo no tiene configurada la semana de este registro.');
+  if (hoy < plazo.abre) throw falla(`Este registro se abre el ${plazo.abre} (semana ${plazo.semana}).`);
+  if (hoy <= plazo.cierra) return limpio;
+  if (!limpio.justificable) throw falla(`El plazo de este registro terminó el ${plazo.cierra}: ya no se modifica.`);
   limpio.registros.forEach((r) => {
     const previo = previos.find((p) => p.estudianteId === r.estudianteId)?.estatus ?? ESTATUS_SIN_ENTREGA;
     if (previo === r.estatus) return;
-    if (previo !== ESTATUS_SIN_ENTREGA || r.estatus !== ESTATUS_JUSTIFICADA) throw falla(`Esta casilla venció el ${vence}: solo se puede justificar a quien quedó sin entrega.`);
+    if (previo !== ESTATUS_SIN_ENTREGA || r.estatus !== ESTATUS_JUSTIFICADA) throw falla(`El plazo de este registro terminó el ${plazo.cierra}: solo se puede justificar a quien no entregó.`);
   });
-  return { ...limpio, fecha: previos[0].fecha };
+  return limpio;
 }
 
 export function exigirAsistencia(requerida, estudiantesConAsistencia, registros) {
@@ -1117,5 +1174,50 @@ export function aplicarSugeridas(calificaciones, anteriores, sugeridaDe, nombreD
       capturadaPor: usuarioActual().id,
       capturadaEn: ahora,
     };
+  });
+}
+
+export const ROL_ESTUDIANTE = 'estudiante';
+const PARTICULAS = ['de', 'del', 'la', 'las', 'los', 'y'];
+
+export function exigirEstudiante() {
+  exigirRol(ROL_ESTUDIANTE, 'Esta consulta es solo para estudiantes.');
+  return sesion.usuario;
+}
+
+export function nombreParaEstudiante(persona) {
+  if (!persona) return '';
+  const nombres = String(persona.nombre ?? '').split(/\s+/).filter((n) => n && !PARTICULAS.includes(n.toLowerCase()));
+  const nombre = nombres.length >= 2 ? nombres[1] : nombres[0] ?? '';
+  return [nombre, persona.primerApellido].filter(Boolean).join(' ');
+}
+
+export function cicloDelEstudiante(ciclos, hoy) {
+  return [...ciclos]
+    .filter((c) => c.iniciado && c.fechaInicio && c.fechaInicio <= hoy)
+    .sort((a, b) => b.fechaInicio.localeCompare(a.fechaInicio))[0] ?? null;
+}
+
+export function avanceDelAlumno(criterios, plazos, registros, sinTarea, estudianteId, hoy) {
+  return criterios.map((criterio) => {
+    const propios = registros.filter((r) => r.criterio === criterio.nombre);
+    if (criterio.tipo === TIPO_EXAMEN) {
+      const propio = propios.find((r) => r.estudianteId === estudianteId);
+      if (!propio) return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, examen: null };
+      const presento = propio.estatus !== ESTATUS_SIN_ENTREGA && Number(criterio.cantidad) > 0;
+      const calificacion = presento ? Math.round((Number(propio.aciertos) || 0) / Number(criterio.cantidad) * 1000) / 100 : null;
+      return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, examen: { presento, calificacion } };
+    }
+    const fuera = new Set(sinTarea.filter((s) => s.criterio === criterio.nombre).map((s) => s.numero));
+    const casillas = Array.from({ length: Number(criterio.cantidad) || 0 }, (_, i) => i + 1).map((numero) => {
+      const plazo = plazos.find((p) => p.criterio === criterio.nombre && p.numero === numero) ?? null;
+      const semana = plazo?.semana ?? null;
+      if (fuera.has(numero)) return { numero, semana, estado: 'st' };
+      const propio = propios.find((r) => r.numero === numero && r.estudianteId === estudianteId);
+      if (propio) return { numero, semana, estado: propio.estatus };
+      const vencida = plazo?.cierra && hoy > plazo.cierra;
+      return { numero, semana, estado: vencida ? ESTATUS_SIN_ENTREGA : 'pendiente' };
+    });
+    return { criterio: criterio.nombre, tipo: criterio.tipo || 'normal', casillas };
   });
 }

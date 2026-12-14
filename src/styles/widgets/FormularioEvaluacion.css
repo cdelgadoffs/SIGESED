@@ -68,3 +68,10 @@
 .widget-formulario-evaluacion-motivo {
   padding-left: 28px;
 }
+.widget-formulario-evaluacion-resaltada {
+  margin: 0 -8px;
+  padding: 6px 8px;
+  border-radius: 6px;
+  background: #eaf3fc;
+  box-shadow: inset 3px 0 0 #0078d4;
+}

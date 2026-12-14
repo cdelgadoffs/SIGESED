@@ -1,5 +1,4 @@
 import { useState } from 'react';
-import CampoFormulario from '../base/CampoFormulario.jsx';
 import CampoTexto from '../base/CampoTexto.jsx';
 import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import BotonS from '../base/BotonS.jsx';
@@ -8,8 +7,8 @@ import MarcoFormulario from './MarcoFormulario.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto, ordenarPorTexto } from '../../utils/registros.js';
-import { hoyLocal } from '../../utils/fechas.js';
-import { TIPO_EXAMEN, criteriosEfectivos, dentroDeSemana, formatoPuntos, registrosDeClase, semanaDeExamenes, casillasActivas, casillasSinTarea, venceCasilla, estatusPermitidos, ESTATUS_SIN_ENTREGA, ESTATUS_JUSTIFICADA, tonoEstatus, valorCasilla } from '../../utils/planTrabajo.js';
+import { fechaCorta, hoyLocal } from '../../utils/fechas.js';
+import { TIPO_EXAMEN, criteriosEfectivos, dentroDeSemana, formatoPuntos, registrosDeClase, semanaDeExamenes, casillasActivas, casillasSinTarea, plazoDe, estadoPlazo, estatusPermitidos, ESTATUS_SIN_ENTREGA, ESTATUS_JUSTIFICADA, tonoEstatus, valorCasilla } from '../../utils/planTrabajo.js';
 import { esAdministradorTI } from '../../utils/permisos.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import '../../styles/widgets/CapturaEntregas.css';
@@ -28,12 +27,13 @@ function Captura({ clase, criterio, numero }) {
   const [stMarcada, setStMarcada] = useState(esST);
   const [enfocado, setEnfocado] = useState(null);
   const esTI = esAdministradorTI(rolesSesion);
-  const vence = examen ? null : venceCasilla(ciclo, previos[0]?.fecha);
-  const vencida = !!vence && previos.length > 0 && hoyLocal() > vence;
+  const plazo = examen ? null : plazoDe(PLAN_TRABAJO.programacion, clase, criterio.nombre, numero);
+  const estadoDelPlazo = examen ? 'abierta' : estadoPlazo(plazo, hoyLocal());
+  const vencida = estadoDelPlazo === 'vencida';
+  const vence = plazo?.cierra;
   const bloqueada = vencida && !esTI;
   const estatusPrevio = (id) => previos.find((r) => r.estudianteId === id)?.estatus ?? (vencida ? ESTATUS_SIN_ENTREGA : null);
   const puedeJustificar = (id) => criterio.justificable && estatusPrevio(id) === ESTATUS_SIN_ENTREGA;
-  const [fecha, setFecha] = useState(previos[0]?.fecha ?? hoyLocal());
   const [estatus, setEstatus] = useState(() => Object.fromEntries(alumnos.map((e) => [e.id, previos.find((r) => r.estudianteId === e.id)?.estatus ?? null])));
   const [aciertos, setAciertos] = useState(() => Object.fromEntries(alumnos.map((e) => {
     const previo = previos.find((r) => r.estudianteId === e.id)?.aciertos;
@@ -49,9 +49,9 @@ function Captura({ clase, criterio, numero }) {
   let errorFecha = null;
   if (examen) {
     if (!esTI && !dentroDeSemana(semanaDeExamenes(ciclo, SEMANAS_CICLO), hoy)) errorFecha = 'El examen solo se captura en la semana de exámenes.';
-  } else if (!fecha) errorFecha = 'Elige la fecha.';
-  else if (fecha > hoy) errorFecha = 'No puede ser una fecha futura.';
-  else if (ciclo?.fechaInicio && (fecha < ciclo.fechaInicio || fecha > ciclo.fechaFin)) errorFecha = `Debe estar dentro del ciclo ${ciclo.id}.`;
+  } else if (!esTI && estadoDelPlazo === 'programada') errorFecha = `Este registro se abre el ${fechaCorta(plazo.abre)}.`;
+  else if (!esTI && estadoDelPlazo === 'sin-calendario') errorFecha = 'El ciclo no tiene configurada la semana de este registro.';
+  const fueraDeSemana = bloqueada && marcados.some((e) => estatus[e.id] !== ESTATUS_JUSTIFICADA && estatus[e.id] !== estatusPrevio(e.id));
   const aciertosValidos = (id) => /^\d+$/.test(aciertos[id]) && Number(aciertos[id]) <= criterio.cantidad;
   const faltanAciertos = examen && marcados.some((e) => estatus[e.id] === 'entregada' && !aciertosValidos(e.id));
   const puntosDe = (id, factor) => (examen && factor === 1 ? (aciertosValidos(id) ? (Number(aciertos[id]) / criterio.cantidad) * criterio.porcentaje : null) : (examen ? criterio.porcentaje : valor) * factor);
@@ -85,7 +85,6 @@ function Captura({ clase, criterio, numero }) {
         docenteId: clase.docenteId,
         criterio: criterio.nombre,
         numero,
-        ...(examen ? {} : { fecha }),
         registros: marcados.map((e) => ({ estudianteId: e.id, estatus: estatus[e.id], ...(examen && estatus[e.id] === 'entregada' ? { aciertos: Number(aciertos[e.id]) } : {}) })),
       });
       setEdicionPlanTrabajo(null);
@@ -99,7 +98,7 @@ function Captura({ clase, criterio, numero }) {
     <MarcoFormulario
       error={error ?? (faltanAciertos ? `Escribe los aciertos (0 a ${criterio.cantidad}) de quienes presentaron.` : null)}
       textoConfirmar="Guardar"
-      puedeConfirmar={cambio && !ocupado && (stMarcada ? !esST : (esST && marcados.length === 0) || (marcados.length > 0 && !errorFecha && !faltanAciertos))}
+      puedeConfirmar={cambio && !ocupado && (stMarcada ? !esST : (esST && marcados.length === 0) || (marcados.length > 0 && !errorFecha && !faltanAciertos && !fueraDeSemana))}
       onCancelar={() => setEdicionPlanTrabajo(null)}
       onConfirmar={confirmar}
     >
@@ -111,8 +110,8 @@ function Captura({ clase, criterio, numero }) {
       {vencida && (
         <p className="widget-captura-entregas-vencida">
           {esTI
-            ? `Venció el ${vence}. Como Administrador TI puedes modificarla; quedará el rastro en la hoja.`
-            : (criterio.justificable ? `Venció el ${vence}: quien no entregó quedó en Sin entrega. Solo puedes justificarlo.` : `Venció el ${vence}: quien no entregó quedó en Sin entrega y ya no se modifica.`)}
+            ? `El plazo terminó el ${fechaCorta(vence)}. Como Administrador TI puedes registrar; quedará el rastro en la hoja.`
+            : (criterio.justificable ? `El plazo terminó el ${fechaCorta(vence)}: quien no entregó quedó en Sin entrega. Solo puedes justificarlo.` : `El plazo terminó el ${fechaCorta(vence)}: quien no entregó quedó en Sin entrega y ya no se modifica.`)}
         </p>
       )}
       {!examen && !vencida && (
@@ -128,13 +127,15 @@ function Captura({ clase, criterio, numero }) {
         </div>
       )}
       {stMarcada ? <p className="widget-captura-entregas-aviso">{esST ? 'Esta tarea no se dejó en el grupo: no se registran entregas. Quita la marca para registrar.' : 'Guarda para marcar esta tarea como sin tarea.'}</p> : (<>
-      {examen
-        ? (errorFecha && <p className="widget-captura-entregas-vencida">{errorFecha}</p>)
-        : (
-          <CampoFormulario etiqueta="Fecha" requerido medio error={errorFecha}>
-            <CampoTexto tipo="date" value={fecha} disabled={vencida} onChange={(v) => { setFecha(v); setCambio(true); }} />
-          </CampoFormulario>
-        )}
+      {!examen && plazo?.abre && (
+        <p className="widget-captura-entregas-plazo">
+          <i className="ri-calendar-event-line" aria-hidden="true" />
+          {criterio.entregaProgramada
+            ? `Semana ${plazo.semana} · se deja el ${fechaCorta(plazo.abre)} y se recibe hasta el ${fechaCorta(plazo.cierra)}`
+            : `Semana ${plazo.semana} · se registra del ${fechaCorta(plazo.abre)} al ${fechaCorta(plazo.cierra)}`}
+        </p>
+      )}
+      {errorFecha && <p className="widget-captura-entregas-vencida">{errorFecha}</p>}
       {!bloqueada && <div className="widget-captura-entregas-rapido">
         <BotonS
           variant="claro"

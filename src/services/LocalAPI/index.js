@@ -12,13 +12,14 @@ import {
   prepararConfiguracionCiclo, validarCicloSinEncimar, cicloConDerivados, hoyServidor,
   exigirCicloPreparable, prepararInscripcion, validarDocentesSinChoque, pendientesDeInicio, idInscripcion,
   idPersonalizada, inscripcionDeEstudiante, prepararEstudiantesPersonalizada,
+  exigirEstudiante, nombreParaEstudiante, cicloDelEstudiante, avanceDelAlumno,
   validarFechaReporte, cicloDeFecha, ordenarReportes,
   prepararCalificacionKardex, validarMateriaKardexUnica, armarKardex, materiasAcreditadas, exigirNoAcreditadas, prepararMateriaManual,
-  alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, prepararSinTarea, exigirCasillaVigente, venceCasilla, esJustificable, ALCANCE_GLOBAL,
+  alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, prepararSinTarea, exigirCasillaVigente, esJustificable, esEntregaProgramada, plazosDeClase, prepararProgramacion, ALCANCE_GLOBAL,
   filaReprobada, recuperacionesDe, cicloParaCurso, exigirCursoModificable, fechaDeCurso, folioSiguiente, prepararMencion, prepararCurso, cursoConDerivados, ordenarCursos,
 } from './reglas.js';
 import {
-  PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, COLUMNAS_REGISTROS, COLUMNAS_SIN_TAREA, pestanaRegistros, pestanaSinTarea, leerPestana, escribirPestana,
+  PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, COLUMNAS_REGISTROS, COLUMNAS_SIN_TAREA, COLUMNAS_PROGRAMACION, pestanaRegistros, pestanaSinTarea, pestanaProgramacion, leerPestana, escribirPestana,
 } from './hojaPlanTrabajo.js';
 
 const CLAVE_PLANTEL = 'plantel';
@@ -700,12 +701,13 @@ export async function revocarMencion(id) {
 }
 
 async function leerPlan(cicloId) {
-  const [criterios, registros, sinTarea] = await Promise.all([
+  const [criterios, registros, sinTarea, programacion] = await Promise.all([
     leerPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS),
     cicloId ? leerPestana(pestanaRegistros(cicloId), COLUMNAS_REGISTROS) : [],
     cicloId ? leerPestana(pestanaSinTarea(cicloId), COLUMNAS_SIN_TAREA) : [],
+    cicloId ? leerPestana(pestanaProgramacion(cicloId), COLUMNAS_PROGRAMACION) : [],
   ]);
-  return { criterios, registros, sinTarea };
+  return { criterios, registros, sinTarea, programacion };
 }
 
 async function clasesDelCiclo(cicloId) {
@@ -714,7 +716,7 @@ async function clasesDelCiclo(cicloId) {
   const clases = new Map();
   delCiclo.forEach((i) => i.materias.filter((m) => m.docenteId).forEach((m) => {
     const id = `${i.grupoId}:${m.materia}:${m.docenteId}`;
-    if (!clases.has(id)) clases.set(id, { id, grupoId: i.grupoId, materia: m.materia, docenteId: m.docenteId, alumnos: [] });
+    if (!clases.has(id)) clases.set(id, { id, grupoId: i.grupoId, materia: m.materia, docenteId: m.docenteId, dias: [...new Set((m.horario ?? []).map((b) => b.dia))], alumnos: [] });
   }));
   estudiantes.filter((e) => e.activo !== false).forEach((e) => {
     const propia = inscripcionDeEstudiante(delCiclo, cicloId, e);
@@ -739,6 +741,11 @@ function sugeridasDeClase(clase, plan, catalogos) {
     docenteId: clase.docenteId,
     ...calificacionSugerida({ criterios, registros, sinTarea, estudianteId, estatusCatalogo: catalogos.estatusEntrega ?? [], faltas: [], faltasParaNP }),
   }));
+}
+
+function plazosDe(clase, plan, ciclo) {
+  const criterios = criteriosEfectivos(plan.criterios, clase.docenteId, clase.materia);
+  return plazosDeClase(criterios, ciclo, plan.programacion.filter(deClase(clase)), clase.dias);
 }
 
 async function sugeridasDelEstudiante(cicloId, estudianteId) {
@@ -776,7 +783,9 @@ const ROLES_BITACORA = [ROL_ADMINISTRADOR_TI, 'coordinador-educativo'];
 export async function listarPlanTrabajo(cicloId) {
   const alcance = alcanceLectura('planTrabajo');
   const yo = usuarioActual().id;
-  const [plan, todasClases, catalogos, evaluaciones] = await Promise.all([leerPlan(cicloId), clasesDelCiclo(cicloId), listarCatalogos(), obtenerTodos(STORE_EVALUACIONES)]);
+  const [plan, todasClases, catalogos, evaluaciones, ciclos] = await Promise.all([leerPlan(cicloId), clasesDelCiclo(cicloId), listarCatalogos(), obtenerTodos(STORE_EVALUACIONES), listarCiclos()]);
+  const ciclo = ciclos.find((c) => c.id === cicloId);
+  const plazos = new Map(todasClases.map((c) => [c.id, plazosDe(c, plan, ciclo)]));
   const sugeridas = todasClases.flatMap((c) => sugeridasDeClase(c, plan, catalogos));
   const propio = (docenteId) => alcance === 'todo' || docenteId === yo;
   let bitacora = null;
@@ -788,8 +797,9 @@ export async function listarPlanTrabajo(cicloId) {
   }
   return {
     cicloId,
-    criterios: plan.criterios.filter((f) => propio(f.docenteId)).map(({ docente, actualizado, ...f }) => ({ ...f, tipo: f.tipo || 'normal', cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f) })),
-    clases: todasClases.filter((c) => propio(c.docenteId)),
+    criterios: plan.criterios.filter((f) => propio(f.docenteId)).map(({ docente, actualizado, ...f }) => ({ ...f, tipo: f.tipo || 'normal', cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f), entregaProgramada: esEntregaProgramada(f) })),
+    clases: todasClases.filter((c) => propio(c.docenteId)).map(({ dias, ...c }) => ({ ...c, diaEntrega: plazos.get(c.id).dia, diaPersonalizado: plazos.get(c.id).diaPersonalizado })),
+    programacion: todasClases.filter((c) => propio(c.docenteId)).flatMap((c) => plazos.get(c.id).casillas.map((p) => ({ docenteId: c.docenteId, grupoId: c.grupoId, materia: c.materia, ...p }))),
     registros: plan.registros.filter((r) => propio(r.docenteId))
       .map(({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos, fecha, capturadaPor }) => ({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos: aciertos === '' ? null : aciertos, fecha, capturadaPor })),
     sinTarea: plan.sinTarea.filter((s) => propio(s.docenteId)).map(({ docenteId, grupoId, materia, criterio, numero }) => ({ docenteId, grupoId, materia, criterio, numero })),
@@ -815,7 +825,7 @@ export async function guardarCriterios(docenteId, alcance, version, criterios) {
   const limpios = prepararCriterios(criterios);
   const ahora = new Date().toISOString();
   const nuevas = limpios.map((c) => ({
-    docenteId, docente: nombreDe(persona), alcance, tipo: c.tipo, criterio: c.nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable, version: (versionActual ?? 0) + 1, actualizado: ahora,
+    docenteId, docente: nombreDe(persona), alcance, tipo: c.tipo, criterio: c.nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable, entregaProgramada: c.entregaProgramada, version: (versionActual ?? 0) + 1, actualizado: ahora,
   }));
   await escribirPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, [...filas.filter((f) => !(f.docenteId === docenteId && f.alcance === alcance)), ...nuevas]);
   return nuevas.map(({ docente: _, actualizado, ...f }) => f);
@@ -852,6 +862,39 @@ export async function marcarSinTarea(cicloId, datos) {
   return { docenteId: docente, grupoId: clase.grupoId, materia: clase.materia, criterio: limpio.criterio, numero: limpio.numero, sinTarea: limpio.sinTarea };
 }
 
+async function claseParaCoordinar(cicloId, datos) {
+  exigirRol(ROLES_BITACORA, 'Solo Coordinación programa el plan de trabajo.');
+  const ciclo = (await listarCiclos()).find((c) => c.id === cicloId);
+  if (!ciclo) throw new ApiError('NO_ENCONTRADO', 'El ciclo escolar no existe.');
+  exigirCicloDelPlan(ciclo);
+  const clase = (await clasesDelCiclo(cicloId)).find((c) => c.grupoId === datos?.grupoId && c.materia === datos?.materia && c.docenteId === datos?.docenteId);
+  if (!clase) throw new ApiError('NO_ENCONTRADO', 'La clase no existe en el ciclo.');
+  return { ciclo, clase, docente: clase.docenteId };
+}
+
+export async function programarCasilla(cicloId, datos) {
+  const { ciclo, docente, clase } = await claseParaCoordinar(cicloId, datos);
+  const plan = await leerPlan(cicloId);
+  const criterios = criteriosEfectivos(plan.criterios, docente, clase.materia);
+  const plazo = plazosDe(clase, plan, ciclo).casillas.find((p) => p.criterio === datos?.criterio && p.numero === datos?.numero);
+  const limpio = prepararProgramacion(datos, criterios, plazo, ciclo, hoyServidor(), esSuperusuario());
+  const misma = (p) => deClase(clase)(p) && p.criterio === limpio.criterio && p.numero === limpio.numero;
+  const fila = { docenteId: docente, grupoId: clase.grupoId, materia: clase.materia, criterio: limpio.criterio, numero: limpio.numero, semana: limpio.semana, dia: '', capturadaPor: usuarioActual().id, actualizado: new Date().toISOString() };
+  await escribirPestana(pestanaProgramacion(cicloId), COLUMNAS_PROGRAMACION, [...plan.programacion.filter((p) => !misma(p)), fila]);
+  return { docenteId: docente, grupoId: clase.grupoId, materia: clase.materia, ...limpio };
+}
+
+export async function programarDiaEntrega(cicloId, datos) {
+  const { clase } = await claseParaCoordinar(cicloId, datos);
+  if (datos.dia !== null && (!Number.isInteger(datos.dia) || datos.dia < 0 || datos.dia > 6)) throw new ApiError('VALIDACION', 'El día de entrega va de 0 (domingo) a 6 (sábado).');
+  const plan = await leerPlan(cicloId);
+  const esDia = (p) => deClase(clase)(p) && p.criterio === '';
+  const resto = plan.programacion.filter((p) => !esDia(p));
+  const fila = { docenteId: clase.docenteId, grupoId: clase.grupoId, materia: clase.materia, criterio: '', numero: '', semana: '', dia: datos.dia, capturadaPor: usuarioActual().id, actualizado: new Date().toISOString() };
+  await escribirPestana(pestanaProgramacion(cicloId), COLUMNAS_PROGRAMACION, datos.dia === null ? resto : [...resto, fila]);
+  return { grupoId: clase.grupoId, materia: clase.materia, docenteId: clase.docenteId, dia: datos.dia };
+}
+
 export async function registrarEntregas(cicloId, datos) {
   const { ciclo, docente, clase } = await claseParaEscribir(cicloId, datos);
   const plan = await leerPlan(cicloId);
@@ -860,13 +903,10 @@ export async function registrarEntregas(cicloId, datos) {
   const previos = plan.registros.filter((r) => deClase(clase)(r) && r.criterio === preparado.criterio && r.numero === preparado.numero);
   let rastro = '';
   let limpio = preparado;
-  const vence = venceCasilla(ciclo, previos[0]?.fecha);
+  const plazo = preparado.examen ? null : plazosDe(clase, plan, ciclo).casillas.find((p) => p.criterio === preparado.criterio && p.numero === preparado.numero);
   if (esSuperusuario()) {
-    if (!preparado.examen && previos.length > 0 && vence && hoyServidor() > vence) {
-      rastro = `${new Date().toISOString()} ${usuarioActual().id}`;
-      limpio = { ...preparado, fecha: previos[0].fecha };
-    }
-  } else limpio = exigirCasillaVigente(preparado, previos, vence, hoyServidor());
+    if (plazo && (!plazo.abre || hoyServidor() < plazo.abre || hoyServidor() > plazo.cierra)) rastro = `${new Date().toISOString()} ${usuarioActual().id}`;
+  } else limpio = exigirCasillaVigente(preparado, previos, plazo, hoyServidor());
   if (limpio.examen) {
     const semana = semanaDeExamenes(ciclo, catalogos.semanasCiclo ?? []);
     if (esSuperusuario()) {
@@ -888,7 +928,37 @@ export async function registrarEntregas(cicloId, datos) {
       estudianteId: r.estudianteId, matricula: e?.matricula ?? '', alumno: nombreDe(e), grupo, estatus: r.estatus, aciertos: r.aciertos, fecha: limpio.fecha, capturadaPor: usuarioActual().id, modificadoPorTI: rastro, actualizado: ahora,
     };
   });
-  const conservados = plan.registros.filter((r) => !mismaCasilla(r) || !tocados.has(r.estudianteId)).map((r) => (mismaCasilla(r) ? { ...r, fecha: limpio.fecha } : r));
+  const conservados = plan.registros.filter((r) => !mismaCasilla(r) || !tocados.has(r.estudianteId));
   await escribirPestana(pestanaRegistros(cicloId), COLUMNAS_REGISTROS, [...conservados, ...filas]);
   return filas.map(({ matricula, alumno, grupo: _, actualizado, modificadoPorTI, ...r }) => r);
+}
+
+export async function miEspacioEstudiante() {
+  const yo = exigirEstudiante();
+  const alumno = await obtener(STORE_ESTUDIANTES, yo);
+  if (!alumno || alumno.activo === false) throw new ApiError('PERMISO_DENEGADO', 'Tu registro de estudiante no está activo.');
+  const hoy = hoyServidor();
+  const [ciclos, inscripciones, personal, catalogos, grupo] = await Promise.all([listarCiclos(), obtenerTodos(STORE_INSCRIPCIONES), obtenerTodos(STORE_PERSONAL), listarCatalogos(), obtener(STORE_GRUPOS, alumno.grupo)]);
+  const ciclo = cicloDelEstudiante(ciclos, hoy);
+  const datos = { estudiante: { id: alumno.id, nombre: [alumno.nombre, alumno.primerApellido].filter(Boolean).join(' '), grupo: grupo?.nombre ?? '' }, ciclo: null, clases: [], calificaciones: null };
+  if (!ciclo) return datos;
+  datos.ciclo = { id: ciclo.id, estado: ciclo.estado, cerrado: !!ciclo.cerrado, semanaActual: ciclo.semanaActual?.nombre ?? null };
+  const inscripcion = inscripcionDeEstudiante(inscripciones.filter((i) => i.cicloId === ciclo.id), ciclo.id, alumno);
+  if (!inscripcion) return datos;
+  const horas = new Map((catalogos.horasClase ?? []).map((h) => [h.id, h]));
+  const plan = await leerPlan(ciclo.id);
+  datos.clases = inscripcion.materias.map((m) => {
+    const clase = { grupoId: inscripcion.grupoId, materia: m.materia, docenteId: m.docenteId, dias: [...new Set((m.horario ?? []).map((b) => b.dia))] };
+    const horario = (m.horario ?? []).map((b) => ({ dia: b.dia, hora: horas.get(b.hora)?.nombre ?? '', inicio: horas.get(b.hora)?.inicio ?? '', fin: horas.get(b.hora)?.fin ?? '' }))
+      .sort((a, b) => a.dia - b.dia || a.inicio.localeCompare(b.inicio));
+    const avance = m.docenteId
+      ? avanceDelAlumno(criteriosEfectivos(plan.criterios, m.docenteId, m.materia), plazosDe(clase, plan, ciclo).casillas, plan.registros.filter(deClase(clase)), plan.sinTarea.filter(deClase(clase)), alumno.id, hoy)
+      : [];
+    return { materia: m.materia, docente: nombreParaEstudiante(personal.find((p) => p.id === m.docenteId)), horario, avance };
+  });
+  const evaluacion = await obtener(STORE_EVALUACIONES, `${ciclo.id}:${alumno.id}`);
+  if (evaluacion && ciclo.cerrado) {
+    datos.calificaciones = inscripcion.materias.map((m) => ({ materia: m.materia, calificacion: evaluacion.calificaciones.find((c) => c.materia === m.materia)?.calificacion ?? null }));
+  }
+  return datos;
 }
