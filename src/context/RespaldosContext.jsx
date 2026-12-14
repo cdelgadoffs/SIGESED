@@ -6,21 +6,16 @@ import {
 import { useAuth } from './AuthContext.jsx';
 import { useRegistros } from './RegistrosContext.jsx';
 
-const ROL_TI = 'administrador-ti';
+const ROLES_RESPALDO = ['administrador-ti', 'coordinador-educativo'];
+const ARCHIVO = 'sigesed-respaldo.json';
 const ESPERA_AUTOMATICA = 5000;
 
 const RespaldosContext = createContext(null);
 
-function nombreArchivo(fecha) {
-  const d = new Date(fecha);
-  const dia = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  return `sigesed-respaldo-${dia}.json`;
-}
-
 export function RespaldosProvider({ children }) {
   const { rolesSesion } = useAuth();
   const { CAMBIOS, recargarTodo } = useRegistros();
-  const esTI = rolesSesion.includes(ROL_TI);
+  const puedeRespaldar = ROLES_RESPALDO.some((r) => rolesSesion.includes(r));
   const [carpeta, setCarpeta] = useState(null);
   const [conPermiso, setConPermiso] = useState(false);
   const [ultimoRespaldo, setUltimoRespaldo] = useState(null);
@@ -41,7 +36,7 @@ export function RespaldosProvider({ children }) {
 
   async function escribirRespaldo(destino) {
     const respaldo = await api.exportarRespaldo();
-    await escribirArchivo(destino, nombreArchivo(respaldo.generadoEn), JSON.stringify(respaldo, null, 2));
+    await escribirArchivo(destino, ARCHIVO, JSON.stringify(respaldo, null, 2));
     setUltimoRespaldo(respaldo.generadoEn);
     setErrorAutomatico(null);
     return respaldo;
@@ -52,13 +47,13 @@ export function RespaldosProvider({ children }) {
       listo.current = true;
       return undefined;
     }
-    if (!carpeta || !conPermiso || !esTI) return undefined;
+    if (!carpeta || !conPermiso || !puedeRespaldar) return undefined;
     clearTimeout(temporizador.current);
     temporizador.current = setTimeout(() => {
       escribirRespaldo(carpeta).catch((e) => setErrorAutomatico(e?.mensaje ?? 'No se pudo guardar el respaldo automático.'));
     }, ESPERA_AUTOMATICA);
     return () => clearTimeout(temporizador.current);
-  }, [CAMBIOS, carpeta, conPermiso, esTI]);
+  }, [CAMBIOS, carpeta, conPermiso, puedeRespaldar]);
 
   async function vincularCarpeta() {
     const elegida = await elegirCarpeta();

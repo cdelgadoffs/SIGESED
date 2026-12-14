@@ -80,11 +80,19 @@ export function AuthProvider({ children }) {
   }
 
   function rolActivo(id) {
+    const propios = cuentaActiva?.roles ?? [];
+    if (propios.length > 0 && propios.every((r) => rolesActivos[r] === false)) return id === propios[0];
     return rolesActivos[id] !== false;
   }
 
   function alternarRol(id) {
+    const propios = cuentaActiva?.roles ?? [];
+    if (propios.length <= 1) return;
     const siguiente = { ...rolesActivos, [id]: !rolActivo(id) };
+    if (!siguiente[id] && propios.every((r) => siguiente[r] === false || (r !== id && !rolActivo(r)))) {
+      const otro = propios[(propios.indexOf(id) + 1) % propios.length];
+      siguiente[otro] = true;
+    }
     setRolesActivos(siguiente);
     guardarRolesActivos(siguiente);
   }

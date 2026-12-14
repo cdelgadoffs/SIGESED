@@ -1,11 +1,13 @@
 import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { useUI } from '../../context/UIContext.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import '../../styles/widgets/RolesSesion.css';
 
 export default function RolesSesion() {
   const { ROLES } = useRegistros();
   const { cuentaActiva, rolActivo, alternarRol, rolesSesion } = useAuth();
+  const { cerrarSidebar5 } = useUI();
   const propios = ROLES.filter((r) => rolesSesion.includes(r.id));
   if (!cuentaActiva) return null;
   return (
@@ -24,8 +26,8 @@ export default function RolesSesion() {
                 key={rol.id}
                 texto={rol.nombre}
                 tono={activo ? 'verde' : 'gris'}
-                title={activo ? `${rol.nombre}: activo (clic para desactivar)` : `${rol.nombre}: inactivo (clic para activar)`}
-                onClick={() => alternarRol(rol.id)}
+                title={propios.length === 1 ? `${rol.nombre}: tu único rol` : (activo ? `${rol.nombre}: activo (clic para desactivar)` : `${rol.nombre}: inactivo (clic para activar)`)}
+                onClick={propios.length === 1 ? undefined : () => { alternarRol(rol.id); cerrarSidebar5(); }}
               />
             );
           })}

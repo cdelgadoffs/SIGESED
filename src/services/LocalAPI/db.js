@@ -2,7 +2,7 @@ import { ApiError } from '../ApiError.js';
 import { CATALOGOS_SEMILLA } from './semilla.js';
 
 const DB_NAME = 'LocalAPI';
-export const DB_VERSION = 24;
+export const DB_VERSION = 27;
 
 export const STORE_CATALOGOS = 'catalogos';
 export const STORE_UNICOS = 'unicos';
@@ -16,6 +16,7 @@ export const STORE_INSCRIPCIONES = 'inscripciones';
 export const STORE_KARDEX = 'kardex';
 export const STORE_CURSOS = 'cursos';
 export const STORE_MENCIONES = 'menciones';
+export const STORE_HOJA = 'hojaCalculo';
 
 function quitarCamposPersonal(store) {
   store.getAll().onsuccess = (evento) => {
@@ -110,9 +111,11 @@ function conectar() {
         });
       }
       if (anterior >= 5 && anterior < 17) db.deleteObjectStore(STORE_CATALOGOS);
-      if (anterior >= 17 && anterior < 24) {
-        req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'roles', items: CATALOGOS_SEMILLA.roles });
+      if (anterior >= 17 && anterior < 27) {
+        const catalogos = req.transaction.objectStore(STORE_CATALOGOS);
+        ['roles', 'estatusEntrega', 'reglasPlanTrabajo'].forEach((nombre) => catalogos.put({ nombre, items: CATALOGOS_SEMILLA[nombre] }));
       }
+      if (anterior === 25) req.transaction.objectStore(STORE_HOJA).clear();
       if (anterior === 15) vaciarHorarios(req.transaction.objectStore(STORE_INSCRIPCIONES));
       if (anterior >= 3 && anterior < 15) quitarGruposPersonal(req.transaction.objectStore(STORE_PERSONAL));
       if (anterior > 0 && anterior < 14 && db.objectStoreNames.contains(STORE_EVALUACIONES)) db.deleteObjectStore(STORE_EVALUACIONES);
@@ -122,6 +125,7 @@ function conectar() {
         if (!db.objectStoreNames.contains(nombre)) db.createObjectStore(nombre, { keyPath: 'id' });
       });
       if (!db.objectStoreNames.contains(STORE_UNICOS)) db.createObjectStore(STORE_UNICOS, { keyPath: 'clave' });
+      if (!db.objectStoreNames.contains(STORE_HOJA)) db.createObjectStore(STORE_HOJA, { keyPath: 'nombre' });
       if (!db.objectStoreNames.contains(STORE_CATALOGOS)) {
         const store = db.createObjectStore(STORE_CATALOGOS, { keyPath: 'nombre' });
         Object.entries(CATALOGOS_SEMILLA).forEach(([nombre, items]) => store.put({ nombre, items }));

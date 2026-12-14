@@ -12,11 +12,13 @@ import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado } from 
 import { inscripcionDelEstudiante } from '../../utils/inscripciones.js';
 import { CALIFICACION_MAXIMA, CALIFICACION_MINIMA, ajustarCalificacion, calificacionValida, evaluacionDe, materiasInscritas } from '../../utils/evaluaciones.js';
 import { acreditadasFuera } from '../../utils/kardex.js';
+import { SUGERIDA_NP, sugeridaDe } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/FormularioEvaluacion.css';
 
 function desdeEvaluacion(evaluacion) {
   return {
     calificaciones: Object.fromEntries((evaluacion?.calificaciones ?? []).map((c) => [c.materia, String(c.calificacion)])),
+    motivos: Object.fromEntries((evaluacion?.calificaciones ?? []).filter((c) => c.motivo).map((c) => [c.materia, c.motivo])),
     observaciones: evaluacion?.observaciones ?? '',
   };
 }
@@ -25,11 +27,12 @@ function igual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas }) {
+function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, sugeridas }) {
   const { guardarEvaluacion, guardarBorrador, obtenerBorrador, eliminarBorrador } = useRegistros();
   const [base] = useState(() => desdeEvaluacion(evaluacion));
   const clave = `formularioEvaluacion:${cicloId}:${alumno.id}`;
   const [form, setForm] = useState(base);
+  const motivos = form.motivos ?? {};
   const [restaurado, setRestaurado] = useState(false);
   const [error, setError] = useState(null);
   const [ocupado, setOcupado] = useState(false);
@@ -71,7 +74,16 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
   const marcadas = materias.filter((m) => m.id in form.calificaciones);
   const fueraDeRango = marcadas.some((m) => form.calificaciones[m.id] !== '' && !calificacionValida(form.calificaciones[m.id]));
   const completas = marcadas.length > 0 && marcadas.every((m) => calificacionValida(form.calificaciones[m.id]));
-  const puedeConfirmar = restaurado && completas && !igual(form, base) && !ocupado;
+  const sugeridaDeMateria = (id) => sugeridas.get(id) ?? null;
+  const difiere = (id) => {
+    const sugerida = sugeridaDeMateria(id);
+    const valor = form.calificaciones[id];
+    if (sugerida === null || valor === undefined || valor === '') return false;
+    return sugerida === SUGERIDA_NP || Number(valor) !== sugerida;
+  };
+  const pideMotivo = (id) => !ajenas.has(id) && difiere(id);
+  const faltanMotivos = marcadas.filter((m) => pideMotivo(m.id) && form.calificaciones[m.id] !== base.calificaciones[m.id] && !(motivos[m.id] ?? '').trim());
+  const puedeConfirmar = restaurado && completas && faltanMotivos.length === 0 && !igual(form, base) && !ocupado;
 
   async function confirmar() {
     setOcupado(true);
@@ -79,7 +91,11 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
     await eliminarBorrador(clave).catch(() => {});
     try {
       await guardarEvaluacion(alumno.id, cicloId, {
-        calificaciones: marcadas.map((m) => ({ materia: m.id, calificacion: Number(form.calificaciones[m.id]) })),
+        calificaciones: marcadas.map((m) => ({
+          materia: m.id,
+          calificacion: Number(form.calificaciones[m.id]),
+          motivo: difiere(m.id) ? (motivos[m.id] ?? '').trim() : '',
+        })),
         observaciones: form.observaciones,
       });
     } catch (e) {
@@ -102,7 +118,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
       <CampoFormulario
         etiqueta="Materias y calificaciones"
         requerido
-        error={fueraDeRango ? `Las calificaciones van de ${CALIFICACION_MINIMA} a ${CALIFICACION_MAXIMA}.` : null}
+        error={fueraDeRango ? `Las calificaciones van de ${CALIFICACION_MINIMA} a ${CALIFICACION_MAXIMA}.` : (faltanMotivos.length > 0 ? 'Escribe el motivo de las calificaciones que no coinciden con la sugerida.' : null)}
       >
         <div className="widget-formulario-evaluacion-materias">
           {materias.map((m) => {
@@ -123,9 +139,22 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
                 </div>
               );
             }
+            const sugerida = sugeridaDeMateria(m.id);
             return (
-              <div key={m.id} className="widget-formulario-evaluacion-materia">
+              <div key={m.id} className="widget-formulario-evaluacion-bloque">
+              <div className="widget-formulario-evaluacion-materia">
                 <Checkbox checked={marcada} label={m.nombre} onChange={(v) => marcar(m.id, v)} />
+                {sugerida !== null && (
+                  <button
+                    type="button"
+                    className={'widget-formulario-evaluacion-sugerida' + (sugerida === SUGERIDA_NP ? ' widget-formulario-evaluacion-sugerida-np' : '')}
+                    title={sugerida === SUGERIDA_NP ? 'NP por faltas: si capturas calificación, explica el motivo' : 'Calculada con el plan de trabajo; un clic la usa'}
+                    disabled={sugerida === SUGERIDA_NP}
+                    onClick={() => cambiar({ calificaciones: { ...form.calificaciones, [m.id]: String(sugerida) } })}
+                  >
+                    {`Sugerida ${sugerida}`}
+                  </button>
+                )}
                 <div className="widget-formulario-evaluacion-calificacion">
                   <CampoTexto
                     tipo="number"
@@ -136,6 +165,17 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
                     onChange={(v) => cambiar({ calificaciones: { ...form.calificaciones, [m.id]: ajustarCalificacion(v) } })}
                   />
                 </div>
+              </div>
+              {marcada && pideMotivo(m.id) && (
+                <div className="widget-formulario-evaluacion-motivo">
+                  <CampoTexto
+                    value={motivos[m.id] ?? ''}
+                    placeholder={`Motivo: no coincide con la sugerida (${sugerida})…`}
+                    ariaLabel={`Motivo de ${m.nombre}`}
+                    onChange={(v) => cambiar({ motivos: { ...motivos, [m.id]: v.slice(0, 300) } })}
+                  />
+                </div>
+              )}
               </div>
             );
           })}
@@ -149,7 +189,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas })
 }
 
 export default function FormularioEvaluacion() {
-  const { ESTUDIANTES, GRUPOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, CICLOS, cicloActivoId, CARGA } = useRegistros();
+  const { ESTUDIANTES, GRUPOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, CICLOS, cicloActivoId, CARGA, PLAN_TRABAJO } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, abrirPanelControl, filtroEstado } = useUI();
   const { puede, cuentaActiva } = useAuth();
   const alumno = registroActivo(segunEstado(filtrarEstudiantes(ESTUDIANTES, GRUPOS, terminoBusqueda), filtroEstado), registroSeleccionadoId);
@@ -192,6 +232,7 @@ export default function FormularioEvaluacion() {
       evaluacion={evaluacion}
       materias={materias}
       ajenas={ajenas}
+      sugeridas={new Map(materias.map((m) => [m.id, PLAN_TRABAJO.cicloId === cicloActivoId ? sugeridaDe(PLAN_TRABAJO.sugeridas, alumno.id, m.id)?.sugerida ?? null : null]))}
       acreditadas={acreditadasFuera(KARDEX.find((k) => k.estudianteId === alumno.id), cicloActivoId)}
     />
   );

@@ -26,7 +26,7 @@ export const CATALOGOS_SEMILLA = {
     { id: 'director', nombre: 'Director Administrativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
     { id: 'coordinador-educativo', nombre: 'Coordinador educativo', maximo: null, asignacion: 'registro', permisos: { '*': 'editar' } },
     { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'editar' } },
-    { id: 'docente', nombre: 'Docente', maximo: null, asignacion: 'registro', permisos: { horarios: 'ver', evaluaciones: 'propio', bitacora: 'editar' } },
+    { id: 'docente', nombre: 'Docente', maximo: null, asignacion: 'registro', permisos: { horarios: 'ver', evaluaciones: 'propio', bitacora: 'editar', planTrabajo: 'propio' } },
     { id: 'secretario', nombre: 'Secretario', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
   ],
   programasEducativos: [
@@ -61,6 +61,15 @@ export const CATALOGOS_SEMILLA = {
     { id: 'celular', nombre: 'Uso de celular' },
     { id: 'instalaciones', nombre: 'Daño a instalaciones' },
     { id: 'otro', nombre: 'Otro' },
+  ],
+  estatusEntrega: [
+    { id: 'entregada', nombre: 'Entregada', factor: 1 },
+    { id: 'justificada', nombre: 'Justificada', factor: 0.5 },
+    { id: 'sin-entrega', nombre: 'Sin entrega', factor: 0 },
+  ],
+  reglasPlanTrabajo: [
+    { id: 'faltasParaNP', nombre: 'Faltas por materia que dan NP', valor: 3 },
+    { id: 'asistenciaRequerida', nombre: 'Exigir asistencia registrada para registrar entregas', valor: false },
   ],
   materias: PLAN_ESTUDIOS,
   horasClase: HORAS_CLASE,

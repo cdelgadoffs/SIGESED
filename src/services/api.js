@@ -53,4 +53,9 @@ export const {
   listarMenciones,
   otorgarMencion,
   revocarMencion,
+  listarPlanTrabajo,
+  guardarCriterios,
+  eliminarExcepcionCriterios,
+  registrarEntregas,
+  marcarSinTarea,
 } = implementacion;

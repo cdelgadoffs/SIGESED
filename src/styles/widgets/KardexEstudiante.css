@@ -252,7 +252,7 @@ td.widget-kardex-estudiante-reprobada {
   white-space: nowrap;
 }
 .widget-kardex-estudiante-materia {
-  white-space: nowrap;
+  overflow-wrap: anywhere;
 }
 .widget-kardex-estudiante-cuatri {
   cursor: pointer;
@@ -320,6 +320,23 @@ td.widget-kardex-estudiante-reprobada {
 }
 .widget-kardex-estudiante-impresion {
   position: fixed;
+  width: 0;
+  height: 0;
+  border: 0;
+  visibility: hidden;
+}
+
+.widget-kardex-estudiante-barra {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin: 12px 0 10px;
+}
+.widget-kardex-estudiante-barra .widget-kardex-estudiante-filtro {
+  margin: 0;
+}
+.widget-kardex-estudiante-impresion-pendientes {
+  position: absolute;
   width: 0;
   height: 0;
   border: 0;

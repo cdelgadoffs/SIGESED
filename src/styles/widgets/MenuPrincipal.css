@@ -6,3 +6,10 @@
   text-transform: uppercase;
   letter-spacing: 0.03em;
 }
+.widget-menu-principal-secciones .base-boton-seleccionable-menu-submenu {
+  padding-right: 14px;
+}
+.widget-menu-principal-secciones .widget-submenu-dd .base-boton-agregar,
+.widget-menu-principal-secciones .widget-submenu-dd .base-boton-seleccionable-menu:hover .base-boton-agregar {
+  margin-left: auto;
+}

@@ -43,6 +43,9 @@ export function UIProvider({ children }) {
   const [cicloEnEdicionId, setCicloEnEdicionId] = useState(null);
   const [grupoEnInscripcionId, setGrupoEnInscripcionIdEstado] = useState(null);
   const [horarioPersonalizadoId, setHorarioPersonalizadoId] = useState(null);
+  const [edicionPlanTrabajo, setEdicionPlanTrabajo] = useState(null);
+  const [docentePlanTrabajoId, setDocentePlanTrabajoId] = useState(null);
+  const [planTrabajoAbierto, setPlanTrabajoAbierto] = useState(false);
 
   function setGrupoEnInscripcionId(id) {
     setGrupoEnInscripcionIdEstado(id);
@@ -103,6 +106,7 @@ export function UIProvider({ children }) {
     setFiltroEstado('activos');
     setCicloEnEdicionId(null);
     setGrupoEnInscripcionId(null);
+    setEdicionPlanTrabajo(null);
   }
 
   const value = {
@@ -113,6 +117,7 @@ export function UIProvider({ children }) {
     filtroEstado, setFiltroEstado,
     programaPlanEstudios, setProgramaPlanEstudios,
     cicloEnEdicionId, setCicloEnEdicionId,
+    edicionPlanTrabajo, setEdicionPlanTrabajo, docentePlanTrabajoId, setDocentePlanTrabajoId, planTrabajoAbierto, setPlanTrabajoAbierto,
     grupoEnInscripcionId, setGrupoEnInscripcionId, horarioPersonalizadoId, abrirHorarioPersonalizado,
     sidebar4Abierto, setSidebar4Abierto,
     sidebar5Abierto, toggleSidebar5, cerrarSidebar5,

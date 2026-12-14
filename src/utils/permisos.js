@@ -10,6 +10,7 @@ const VISTAS_DE_RESPALDO = [
 ];
 
 export const ROL_DOCENTE = 'docente';
+export const ROL_COORDINADOR = 'coordinador-educativo';
 export const ROL_ADMINISTRADOR_TI = 'administrador-ti';
 
 export function esAdministradorTI(rolesVigentes) {

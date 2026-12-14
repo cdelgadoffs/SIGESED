@@ -97,3 +97,49 @@
   white-space: nowrap;
   text-overflow: ellipsis;
 }
+
+.widget-formulario-kardex-pendientes {
+  flex-shrink: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 6px;
+  padding: 10px 12px;
+  border: 1px solid #e0e0e0;
+  border-radius: 6px;
+  background: rgba(255, 255, 255, 0.5);
+}
+.widget-formulario-kardex-pendientes-toggle {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border: none;
+  background: none;
+  padding: 0;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  color: #1a1a1a;
+  cursor: pointer;
+}
+.widget-formulario-kardex-pendientes-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.widget-formulario-kardex-pendientes-cuatri {
+  font-size: 12px;
+  font-weight: 600;
+  color: #444;
+}
+.widget-formulario-kardex-pendientes-cuatri span {
+  font-weight: 400;
+  color: #888;
+  margin-left: 4px;
+}
+.widget-formulario-kardex-seleccionable {
+  cursor: pointer;
+}
+.widget-formulario-kardex-seleccionable:hover {
+  background: #f3f6fb;
+}
