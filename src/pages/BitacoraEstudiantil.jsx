@@ -1,4 +1,5 @@
 import Topbar from '../components/widgets/Topbar.jsx';
+import CintaCiclos from '../components/widgets/CintaCiclos.jsx';
 import Sidebar1 from '../components/base/Sidebar1.jsx';
 import Sidebar2 from '../components/base/Sidebar2.jsx';
 import Sidebar3 from '../components/base/Sidebar3.jsx';
@@ -12,7 +13,7 @@ import FormularioReporte from '../components/widgets/FormularioReporte.jsx';
 import ReportesEstudiante from '../components/widgets/ReportesEstudiante.jsx';
 import { useRegistros } from '../context/RegistrosContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
-import { useUI, ANCHO_SIDEBAR1, ANCHO_SIDEBAR2, ANCHO_SIDEBAR3, ALTO_TOPBAR } from '../context/UIContext.jsx';
+import { useUI, ANCHO_SIDEBAR1, ANCHO_SIDEBAR2, ANCHO_SIDEBAR3, ALTO_TOPBAR, ALTO_CINTA } from '../context/UIContext.jsx';
 
 export default function BitacoraEstudiantil() {
   const { izquierdaSidebar1, sidebar5Abierto, cerrarSidebar5, sidebar5Ancho } = useUI();
@@ -21,12 +22,13 @@ export default function BitacoraEstudiantil() {
   const cicloEnCurso = CICLOS.find((c) => c.estado === 'en-curso');
   const izquierdaSidebar2 = izquierdaSidebar1 + ANCHO_SIDEBAR1;
   const izquierdaSidebar3 = izquierdaSidebar2 + ANCHO_SIDEBAR2;
-  const arriba = ALTO_TOPBAR;
+  const arriba = ALTO_TOPBAR + ALTO_CINTA;
   const panelIzquierda = izquierdaSidebar3 + (puedeEditar ? ANCHO_SIDEBAR3 : 0);
 
   return (
     <>
       <Topbar />
+      <CintaCiclos />
       <Sidebar1 izquierda={izquierdaSidebar1} arriba={arriba} titulo={PLANTEL?.nombre ?? 'SIGESED'} subtitulo={PLANTEL?.institucion || 'Sistema Integral de Gestión Educativa'}>
         <MenuPrincipal />
       </Sidebar1>

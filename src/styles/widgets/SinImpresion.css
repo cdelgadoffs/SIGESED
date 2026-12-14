@@ -1,0 +1,5 @@
+@media print {
+  html.widget-sin-impresion body {
+    display: none !important;
+  }
+}

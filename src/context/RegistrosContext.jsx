@@ -1,6 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import * as api from '../services/api.js';
 import { useAuth } from './AuthContext.jsx';
+import { esEstudiante } from '../utils/permisos.js';
 import { guardarCache, obtenerCache, guardarBorrador, obtenerBorrador, eliminarBorrador } from '../services/SesionIndexedDB.js';
 
 const RECURSOS = {
@@ -22,7 +23,7 @@ const AFECTAN_CICLOS = ['grupos', 'personal'];
 const CLAVES = Object.keys(RECURSOS);
 const VACIOS = { catalogos: {}, plantel: null, grupos: [], personal: [], estudiantes: [], ciclos: [], evaluaciones: [], reportes: [], inscripciones: [], calificacionesKardex: [], kardex: [], cursos: [], menciones: [] };
 
-const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], sugeridas: [], bitacora: null };
+const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], programacion: [], sugeridas: [], bitacora: null };
 
 const RegistrosContext = createContext(null);
 
@@ -42,7 +43,10 @@ export function RegistrosProvider({ children }) {
   const datosRef = useRef(VACIOS);
   const [cicloElegidoId, setCicloElegidoId] = useState(null);
   const [cambios, setCambios] = useState(0);
-  const { cuentaActiva } = useAuth();
+  const { cuentaActiva, rolesSesion } = useAuth();
+  const sesionEstudiante = esEstudiante(rolesSesion);
+  const [miEspacio, setMiEspacio] = useState(null);
+  const [cargaMiEspacio, setCargaMiEspacio] = useState({ cargando: false, error: null });
   const [plan, setPlan] = useState(PLAN_VACIO);
   const [cargaPlan, setCargaPlan] = useState({ cargando: false, error: null });
   const cicloPlanRef = useRef(null);
@@ -288,13 +292,28 @@ export function RegistrosProvider({ children }) {
     ?? ciclos[0]
     ?? null;
 
-  const cicloPlanId = cuentaActiva ? cicloActivo?.id ?? null : null;
+  const cicloPlanId = cuentaActiva && !sesionEstudiante ? cicloActivo?.id ?? null : null;
   cicloPlanRef.current = cicloPlanId;
   useEffect(() => {
     recargarPlan();
   }, [cicloPlanId, cuentaActiva?.usuario]);
 
+  useEffect(() => {
+    if (!cuentaActiva || !sesionEstudiante) {
+      setMiEspacio(null);
+      return;
+    }
+    let cancelado = false;
+    setCargaMiEspacio({ cargando: true, error: null });
+    api.miEspacioEstudiante()
+      .then((valor) => { if (!cancelado) { setMiEspacio(valor); setCargaMiEspacio({ cargando: false, error: null }); } })
+      .catch((e) => { if (!cancelado) { setMiEspacio(null); setCargaMiEspacio({ cargando: false, error: errorVisible(e) }); } });
+    return () => { cancelado = true; };
+  }, [cuentaActiva?.usuario, sesionEstudiante]);
+
   const value = {
+    MI_ESPACIO: miEspacio,
+    CARGA_MI_ESPACIO: cargaMiEspacio,
     PLAN_TRABAJO: plan,
     CARGA_PLAN: cargaPlan,
     ESTATUS_ENTREGA: catalogos.estatusEntrega || [],
@@ -303,6 +322,8 @@ export function RegistrosProvider({ children }) {
     eliminarExcepcionCriterios: (docenteId, alcance) => operarPlan(() => api.eliminarExcepcionCriterios(docenteId, alcance)),
     registrarEntregas: (datos) => operarPlan((cicloId) => api.registrarEntregas(cicloId, datos)),
     marcarSinTarea: (datos) => operarPlan((cicloId) => api.marcarSinTarea(cicloId, datos)),
+    programarCasilla: (datos) => operarPlan((cicloId) => api.programarCasilla(cicloId, datos)),
+    programarDiaEntrega: (datos) => operarPlan((cicloId) => api.programarDiaEntrega(cicloId, datos)),
     GENEROS: catalogos.generos || [],
     ROLES: catalogos.roles || [],
     MENCIONES: datos.menciones,

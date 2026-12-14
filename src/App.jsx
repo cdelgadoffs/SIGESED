@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect } from 'react';
 import Skeleton from './components/Skeleton.jsx';
 import Sidebar4 from './components/base/Sidebar4.jsx';
 import AtenuadorPantalla from './components/widgets/AtenuadorPantalla.jsx';
+import SinImpresion from './components/widgets/SinImpresion.jsx';
 import InicioPublico from './pages/publico/Inicio.jsx';
 import Nosotros from './pages/publico/Nosotros.jsx';
 import Oferta from './pages/publico/Oferta.jsx';
@@ -11,7 +12,7 @@ import Admisiones from './pages/publico/Admisiones.jsx';
 import { useUI } from './context/UIContext.jsx';
 import { useAuth } from './context/AuthContext.jsx';
 import { useAjustesVisuales } from './context/AjustesVisualesContext.jsx';
-import { moduloDeVista, primeraVistaPermitida } from './utils/permisos.js';
+import { esEstudiante, moduloDeVista, primeraVistaPermitida } from './utils/permisos.js';
 
 const PAGES_PUBLICAS = {
   'publico:inicio': InicioPublico,
@@ -45,13 +46,22 @@ const PAGES_MOVIL = {
   evaluaciones: lazy(() => import('./pages/movil/Evaluaciones.jsx')),
 };
 
+const PAGES_ESTUDIANTE = {
+  inicio: PAGES_MOVIL.inicio,
+  horarios: lazy(() => import('./pages/movil/MisClases.jsx')),
+  planTrabajo: lazy(() => import('./pages/movil/MiAvance.jsx')),
+  asistencia: lazy(() => import('./pages/movil/MiAsistencia.jsx')),
+  kardex: lazy(() => import('./pages/movil/MisCalificaciones.jsx')),
+};
+
 const NoDisponibleMovil = lazy(() => import('./pages/movil/NoDisponible.jsx'));
 
 function App() {
   const { vistaActual, setVistaActual, sidebar4Abierto, setSidebar4Abierto, pantallaAngosta } = useUI();
   const { vistaSistema } = useAjustesVisuales();
-  const movil = vistaSistema === 'movil' || (vistaSistema === 'auto' && pantallaAngosta);
-  const { cuentaActiva, cargandoSesion, puede } = useAuth();
+  const { cuentaActiva, cargandoSesion, puede, rolesSesion } = useAuth();
+  const alumno = !!cuentaActiva && esEstudiante(rolesSesion);
+  const movil = alumno || vistaSistema === 'movil' || (vistaSistema === 'auto' && pantallaAngosta);
   const Publica = PAGES_PUBLICAS[vistaActual];
   const Page = PAGES[vistaActual];
   const sinAcceso = !Publica && !cuentaActiva;
@@ -62,8 +72,10 @@ function App() {
     }
   }, [sinAcceso, cargandoSesion]);
 
-  const vistaPermitida = !Page || !cuentaActiva || (movil && vistaActual === 'inicio') || puede(moduloDeVista(vistaActual));
-  const alternativa = vistaPermitida ? null : primeraVistaPermitida(puede);
+  const vistaPermitida = alumno
+    ? !Page || Boolean(PAGES_ESTUDIANTE[vistaActual])
+    : !Page || !cuentaActiva || (movil && vistaActual === 'inicio') || puede(moduloDeVista(vistaActual));
+  const alternativa = vistaPermitida ? null : (alumno ? 'inicio' : primeraVistaPermitida(puede));
 
   useEffect(() => {
     if (alternativa) setVistaActual(alternativa);
@@ -80,7 +92,7 @@ function App() {
   }
 
   if (movil) {
-    const PageMovil = PAGES_MOVIL[vistaActual] ?? (Page ? NoDisponibleMovil : null);
+    const PageMovil = alumno ? PAGES_ESTUDIANTE[vistaActual] ?? null : PAGES_MOVIL[vistaActual] ?? (Page ? NoDisponibleMovil : null);
     return (
       <>
         <Skeleton>
@@ -89,6 +101,7 @@ function App() {
           </Suspense>
         </Skeleton>
         <AtenuadorPantalla />
+        {alumno && <SinImpresion />}
       </>
     );
   }

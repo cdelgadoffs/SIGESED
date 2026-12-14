@@ -39,6 +39,7 @@ export function UIProvider({ children }) {
   const [registroSeleccionadoId, setRegistroSeleccionadoId] = useState(null);
   const [registrosAbierto, setRegistrosAbierto] = useState(false);
   const [filtroEstado, setFiltroEstado] = useState('activos');
+  const [materiaResaltada, setMateriaResaltada] = useState(null);
   const [programaPlanEstudios, setProgramaPlanEstudios] = useState(null);
   const [cicloEnEdicionId, setCicloEnEdicionId] = useState(null);
   const [grupoEnInscripcionId, setGrupoEnInscripcionIdEstado] = useState(null);
@@ -107,12 +108,21 @@ export function UIProvider({ children }) {
     setCicloEnEdicionId(null);
     setGrupoEnInscripcionId(null);
     setEdicionPlanTrabajo(null);
+    setMateriaResaltada(null);
+  }
+
+  function abrirEvaluacion(estudiante, materia) {
+    setVistaActual('evaluaciones');
+    setFiltroEstado(estudiante.activo === false ? 'inactivos' : 'activos');
+    setRegistroSeleccionadoId(estudiante.id);
+    setMateriaResaltada(materia);
   }
 
   const value = {
     sidebar3Abierto, cerrarSidebar3,
     registroEnEdicionId, abrirNuevoRegistro, abrirEdicionRegistro,
     registroSeleccionadoId, setRegistroSeleccionadoId,
+    materiaResaltada, abrirEvaluacion,
     registrosAbierto, setRegistrosAbierto,
     filtroEstado, setFiltroEstado,
     programaPlanEstudios, setProgramaPlanEstudios,

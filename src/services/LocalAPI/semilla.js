@@ -27,6 +27,7 @@ export const CATALOGOS_SEMILLA = {
     { id: 'coordinador-educativo', nombre: 'Coordinador educativo', maximo: null, asignacion: 'registro', permisos: { '*': 'editar' } },
     { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'editar' } },
     { id: 'docente', nombre: 'Docente', maximo: null, asignacion: 'registro', permisos: { horarios: 'ver', evaluaciones: 'propio', bitacora: 'editar', planTrabajo: 'propio' } },
+    { id: 'estudiante', nombre: 'Estudiante', maximo: null, asignacion: 'google-estudiante', permisos: { horarios: 'propio', planTrabajo: 'propio', asistencia: 'propio', kardex: 'propio' } },
     { id: 'secretario', nombre: 'Secretario', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
   ],
   programasEducativos: [

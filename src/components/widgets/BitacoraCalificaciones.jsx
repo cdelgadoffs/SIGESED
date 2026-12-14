@@ -2,6 +2,8 @@ import { useState } from 'react';
 import Checkbox from '../base/Checkbox.jsx';
 import ListaExpandible from '../base/ListaExpandible.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
+import { useUI } from '../../context/UIContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { nombreCompleto } from '../../utils/registros.js';
 import { textoSugerida } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/BitacoraCalificaciones.css';
@@ -10,6 +12,8 @@ const TODOS = 'todos';
 
 export default function BitacoraCalificaciones() {
   const { PLAN_TRABAJO, PERSONAL, ESTUDIANTES, GRUPOS, MATERIAS } = useRegistros();
+  const { abrirEvaluacion } = useUI();
+  const navega = useAuth().puede('evaluaciones');
   const [docente, setDocente] = useState(TODOS);
   const [soloDiferencias, setSoloDiferencias] = useState(false);
   const persona = (id) => nombreCompleto(PERSONAL.find((p) => p.id === id) ?? {});
@@ -25,7 +29,6 @@ export default function BitacoraCalificaciones() {
     .filter((f) => docente === TODOS || f.docenteId === docente)
     .filter((f) => !soloDiferencias || f.difiere)
     .sort((a, b) => a.docente.localeCompare(b.docente, 'es') || a.grupo.localeCompare(b.grupo, 'es') || a.alumno.localeCompare(b.alumno, 'es'));
-  //const conDiferencia = filas.filter((f) => f.difiere).length;
 
   return (
     <div className="widget-bitacora-calificaciones">
@@ -66,7 +69,12 @@ export default function BitacoraCalificaciones() {
             </thead>
             <tbody>
               {visibles.map((f) => (
-                <tr key={f.id}>
+                <tr
+                  key={f.id}
+                  className={navega ? 'widget-bitacora-calificaciones-navegable' : undefined}
+                  title={navega ? 'Abrir en Registro de evaluaciones' : undefined}
+                  onClick={navega ? () => abrirEvaluacion(ESTUDIANTES.find((e) => e.id === f.estudianteId) ?? { id: f.estudianteId }, f.materia) : undefined}
+                >
                   <td>
                     <span className="widget-bitacora-calificaciones-principal">{f.alumno}</span>
                     <span className="widget-bitacora-calificaciones-detalle">{[f.grupo, f.materiaNombre].filter(Boolean).join(' · ')}</span>

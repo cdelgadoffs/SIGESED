@@ -4,8 +4,8 @@ import { useAuth } from '../../context/AuthContext.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { useAjustesVisuales } from '../../context/AjustesVisualesContext.jsx';
-import { esAdministradorTI, moduloDeVista } from '../../utils/permisos.js';
-import { MODULOS_SOLO_ESCRITORIO, SECCIONES_MOVIL } from '../../utils/movil.js';
+import { esAdministradorTI, esEstudiante, moduloDeVista } from '../../utils/permisos.js';
+import { MODULOS_SOLO_ESCRITORIO, SECCIONES_ESTUDIANTE, SECCIONES_MOVIL } from '../../utils/movil.js';
 import { ESTADOS_CICLO } from '../../utils/fechas.js';
 import '../../styles/widgets/InicioMovil.css';
 
@@ -20,12 +20,15 @@ function enIPhoneSinInstalar() {
 export default function InicioMovil() {
   const { cuentaActiva, puede, rolesSesion, rolActivo } = useAuth();
   const { cambiarAjuste } = useAjustesVisuales();
-  const { CICLOS, cicloActivoId } = useRegistros();
+  const { CICLOS, cicloActivoId, MI_ESPACIO } = useRegistros();
   const { setVistaActual } = useUI();
   const [avisoInstalar, setAvisoInstalar] = useState(enIPhoneSinInstalar);
-  const ciclo = CICLOS.find((c) => c.id === cicloActivoId);
+  const alumno = esEstudiante(rolesSesion);
+  const ciclo = alumno ? MI_ESPACIO?.ciclo ?? null : CICLOS.find((c) => c.id === cicloActivoId);
   const estado = ciclo ? ESTADOS_CICLO[ciclo.estado] : null;
-  const accesos = [...SECCIONES_MOVIL, ...MODULOS_SOLO_ESCRITORIO].filter((s) => !s.siempre && puede(moduloDeVista(s.id)));
+  const accesos = alumno
+    ? SECCIONES_ESTUDIANTE.filter((s) => !s.siempre)
+    : [...SECCIONES_MOVIL, ...MODULOS_SOLO_ESCRITORIO].filter((s) => !s.siempre && puede(moduloDeVista(s.id)));
   if (esAdministradorTI(rolesSesion.filter(rolActivo))) {
     accesos.push({ id: ESCRITORIO, etiqueta: 'Panel de control', detalle: 'Disponible en la versión de escritorio', icono: 'ri-settings-3-line', escritorio: true });
   }
@@ -44,7 +47,7 @@ export default function InicioMovil() {
           <div className="widget-inicio-movil-ciclo">
             <span>{`Ciclo escolar ${ciclo.id}`}</span>
             {estado && <BadgeDinamico texto={ciclo.cerrado ? 'Cerrado' : estado.texto} tono="azul" />}
-            {ciclo.semanaActual && <span className="widget-inicio-movil-semana">{ciclo.semanaActual.nombre}</span>}
+            {ciclo.semanaActual && <span className="widget-inicio-movil-semana">{ciclo.semanaActual.nombre ?? ciclo.semanaActual}</span>}
           </div>
         )}
       </section>

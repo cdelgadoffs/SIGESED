@@ -11,18 +11,19 @@ import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto } from '../../utils/registros.js';
 import { puedeImpartir } from '../../utils/inscripciones.js';
 import {
-  ALCANCE_GLOBAL, CRITERIO_EXAMEN, TIPO_EXAMEN, criteriosDe, criteriosValidos, docenteElegido, docentesDelPlan, excepcionesDe, formatoPuntos, sumaPorcentajes, textoPorcentaje, valorCasilla,
+  ALCANCE_GLOBAL, CRITERIO_EXAMEN,
+   TIPO_EXAMEN, criteriosDe, criteriosValidos, docenteElegido, docentesDelPlan, excepcionesDe, formatoPuntos, sumaPorcentajes, textoPorcentaje, valorCasilla,
 } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/FormularioCriterios.css';
 
-const FILA_VACIA = { tipo: 'normal', nombre: '', porcentaje: '', cantidad: '1', justificable: true };
+const FILA_VACIA = { tipo: 'normal', nombre: '', porcentaje: '', cantidad: '1', justificable: true, entregaProgramada: false };
 
 function filasIniciales(criterios) {
   const examen = criterios.find((c) => c.tipo === TIPO_EXAMEN);
   const otros = criterios.filter((c) => c.tipo !== TIPO_EXAMEN);
   return [
     { tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen ? String(examen.porcentaje) : '', cantidad: examen?.cantidad ? String(examen.cantidad) : '' },
-    ...(otros.length > 0 ? otros.map((c) => ({ tipo: 'normal', nombre: c.nombre, porcentaje: String(c.porcentaje), cantidad: String(c.cantidad ?? 1), justificable: c.justificable !== false })) : [{ ...FILA_VACIA }]),
+    ...(otros.length > 0 ? otros.map((c) => ({ tipo: 'normal', nombre: c.nombre, porcentaje: String(c.porcentaje), cantidad: String(c.cantidad ?? 1), justificable: c.justificable !== false, entregaProgramada: c.entregaProgramada === true })) : [{ ...FILA_VACIA }]),
   ];
 }
 
@@ -56,7 +57,7 @@ function Formulario({ docenteId, alcanceInicial }) {
     try {
       await guardarCriterios(docenteId, alcance, filas.map((f) => (f.tipo === TIPO_EXAMEN
         ? { tipo: TIPO_EXAMEN, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad) }
-        : { tipo: 'normal', nombre: f.nombre, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad), justificable: f.justificable })));
+        : { tipo: 'normal', nombre: f.nombre, porcentaje: Number(f.porcentaje), cantidad: Number(f.cantidad), justificable: f.justificable, entregaProgramada: f.entregaProgramada })));
       setEdicionPlanTrabajo(null);
       setOcupado(false);
     } catch (e) {
@@ -132,7 +133,12 @@ function Formulario({ docenteId, alcanceInicial }) {
                 </div>
                 {examen
                   ? <p className="widget-formulario-criterios-pista">Se captura con los aciertos de cada alumno en la semana de exámenes.</p>
-                  : <Checkbox checked={f.justificable} label="Se puede justificar (vale 50 %)" onChange={(v) => cambiarFila(i, { justificable: v })} />}
+                  : (
+                    <div className="widget-formulario-criterios-opciones">
+                      <Checkbox checked={f.justificable} label="Se puede justificar (vale 50 %)" onChange={(v) => cambiarFila(i, { justificable: v })} />
+                      <Checkbox checked={f.entregaProgramada} label="Entrega programada (se recibe hasta 7 días después)" onChange={(v) => cambiarFila(i, { entregaProgramada: v })} />
+                    </div>
+                  )}
               </div>
             );
           })}

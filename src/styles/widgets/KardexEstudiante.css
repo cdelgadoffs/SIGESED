@@ -342,3 +342,16 @@ td.widget-kardex-estudiante-reprobada {
   border: 0;
   visibility: hidden;
 }
+.widget-kardex-estudiante-ir-ciclo {
+  border: none;
+  background: transparent;
+  color: #666;
+  cursor: pointer;
+  padding: 2px 4px;
+  border-radius: 4px;
+  font-size: 14px;
+}
+.widget-kardex-estudiante-ir-ciclo:hover {
+  background: #e8e8e8;
+  color: #0078d4;
+}

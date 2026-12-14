@@ -2,15 +2,21 @@ import { STORE_HOJA, obtener, guardar } from './db.js';
 
 export const PESTANA_CRITERIOS = 'Criterios';
 
-export const COLUMNAS_CRITERIOS = ['docenteId', 'docente', 'alcance', 'tipo', 'criterio', 'porcentaje', 'cantidad', 'justificable', 'version', 'actualizado'];
+export const COLUMNAS_CRITERIOS = ['docenteId', 'docente', 'alcance', 'tipo', 'criterio', 'porcentaje', 'cantidad', 'justificable', 'entregaProgramada', 'version', 'actualizado'];
 export const COLUMNAS_REGISTROS = ['docenteId', 'grupoId', 'materia', 'criterio', 'numero', 'estudianteId', 'matricula', 'alumno', 'grupo', 'estatus', 'aciertos', 'fecha', 'capturadaPor', 'modificadoPorTI', 'actualizado'];
 
 export const COLUMNAS_SIN_TAREA = ['docenteId', 'grupoId', 'materia', 'criterio', 'numero', 'capturadaPor', 'actualizado'];
 
-const NUMERICAS = new Set(['porcentaje', 'cantidad', 'version', 'numero', 'aciertos']);
+export const COLUMNAS_PROGRAMACION = ['docenteId', 'grupoId', 'materia', 'criterio', 'numero', 'semana', 'dia', 'capturadaPor', 'actualizado'];
+
+const NUMERICAS = new Set(['porcentaje', 'cantidad', 'version', 'numero', 'aciertos', 'semana', 'dia']);
 
 export function pestanaRegistros(cicloId) {
   return `Registros ${cicloId}`;
+}
+
+export function pestanaProgramacion(cicloId) {
+  return `Programación ${cicloId}`;
 }
 
 export function pestanaSinTarea(cicloId) {

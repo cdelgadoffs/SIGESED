@@ -21,3 +21,7 @@
 .widget-cinta-ciclos .base-lista-expandible-toggle-abierto {
   background: #e8e8e8;
 }
+.widget-cinta-ciclos-semana {
+  margin-left: auto;
+  flex-shrink: 0;
+}

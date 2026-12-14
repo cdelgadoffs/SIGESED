@@ -20,7 +20,7 @@ export function tonoEstatus(id) {
 export function criteriosDe(filas, docenteId, alcance) {
   return filas
     .filter((f) => f.docenteId === docenteId && f.alcance === alcance)
-    .map((f) => ({ tipo: f.tipo, nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad, justificable: f.tipo !== TIPO_EXAMEN && f.justificable !== false }))
+    .map((f) => ({ tipo: f.tipo, nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad, justificable: f.tipo !== TIPO_EXAMEN && f.justificable !== false, entregaProgramada: f.tipo !== TIPO_EXAMEN && f.entregaProgramada === true }))
     .sort((a, b) => (a.tipo === TIPO_EXAMEN ? -1 : b.tipo === TIPO_EXAMEN ? 1 : 0));
 }
 
@@ -112,11 +112,33 @@ export function dentroDeSemana(semana, fecha) {
   return !!semana && fecha >= semana.inicio && fecha <= semana.fin;
 }
 
-export function venceCasilla(ciclo, fecha) {
-  if (!fecha) return null;
-  return (ciclo?.semanas ?? []).find((s) => fecha >= s.inicio && fecha <= s.fin)?.fin ?? fecha;
+export function plazoDe(programacion, clase, criterio, numero) {
+  return programacion.find((p) => p.grupoId === clase.grupoId && p.materia === clase.materia && p.docenteId === clase.docenteId && p.criterio === criterio && p.numero === numero) ?? null;
+}
+
+export function estadoPlazo(plazo, hoy) {
+  if (!plazo?.abre) return 'sin-calendario';
+  if (hoy < plazo.abre) return 'programada';
+  if (hoy > plazo.cierra) return 'vencida';
+  return 'abierta';
 }
 
 export function estatusPermitidos(catalogo, criterio) {
   return catalogo.filter((e) => e.id !== ESTATUS_JUSTIFICADA || criterio.justificable).map((e) => e.id);
+}
+
+export function estadosDeAlumno(criterio, registros, sinTarea, estudianteId, plazoDeCasilla, hoy) {
+  const propios = registros.filter((r) => r.criterio === criterio.nombre);
+  if (criterio.tipo === TIPO_EXAMEN) {
+    const propio = propios.find((r) => r.estudianteId === estudianteId);
+    return [{ numero: 1, estado: propio?.estatus ?? (propios.length > 0 ? ESTATUS_SIN_ENTREGA : 'pendiente'), aciertos: propio?.aciertos ?? null }];
+  }
+  const fuera = casillasSinTarea(sinTarea, criterio);
+  return Array.from({ length: Number(criterio.cantidad) || 0 }, (_, i) => i + 1).map((numero) => {
+    if (fuera.has(numero)) return { numero, estado: 'st' };
+    const deCasilla = propios.filter((r) => r.numero === numero);
+    const propio = deCasilla.find((r) => r.estudianteId === estudianteId);
+    if (propio) return { numero, estado: propio.estatus, fecha: propio.fecha };
+    return { numero, estado: estadoPlazo(plazoDeCasilla(numero), hoy) === 'vencida' ? ESTATUS_SIN_ENTREGA : 'pendiente' };
+  });
 }

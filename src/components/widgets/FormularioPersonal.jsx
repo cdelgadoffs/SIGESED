@@ -60,7 +60,7 @@ export default function FormularioPersonal() {
     cambiar('roles', ROLES.map((r) => r.id).filter((id) => roles.includes(id)));
   }
 
-  const rolesAsignables = ROLES.filter((r) => r.asignacion !== 'entra-id');
+  const rolesAsignables = ROLES.filter((r) => r.asignacion === 'registro');
 
   const errores = {
     telefono: form.telefono && !esTelefono(form.telefono) ? MENSAJES_FORMATO.telefono : null,

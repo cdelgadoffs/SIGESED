@@ -17,6 +17,16 @@ export function esAdministradorTI(rolesVigentes) {
   return rolesVigentes.includes(ROL_ADMINISTRADOR_TI);
 }
 
+export const ROL_ESTUDIANTE = 'estudiante';
+
+export function esEstudiante(roles) {
+  return roles.includes(ROL_ESTUDIANTE);
+}
+
+export function navegaCiclos(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_ESTUDIANTE);
+}
+
 export function esSoloDocente(rolesVigentes) {
   return rolesVigentes.length > 0 && rolesVigentes.every((r) => r === ROL_DOCENTE);
 }

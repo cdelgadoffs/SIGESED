@@ -59,3 +59,6 @@ export const guardarCriterios = () => noImplementado();
 export const eliminarExcepcionCriterios = () => noImplementado();
 export const registrarEntregas = () => noImplementado();
 export const marcarSinTarea = () => noImplementado();
+export const miEspacioEstudiante = () => noImplementado();
+export const programarCasilla = () => noImplementado();
+export const programarDiaEntrega = () => noImplementado();

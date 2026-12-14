@@ -58,4 +58,7 @@ export const {
   eliminarExcepcionCriterios,
   registrarEntregas,
   marcarSinTarea,
+  miEspacioEstudiante,
+  programarCasilla,
+  programarDiaEntrega,
 } = implementacion;
