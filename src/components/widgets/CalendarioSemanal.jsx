@@ -1,3 +1,4 @@
+import { useEffect } from 'react';
 import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import BotonS from '../base/BotonS.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
@@ -79,6 +80,14 @@ export default function CalendarioSemanal() {
   const { contenedorRef, thumb, onScroll, onArrastrarThumb } = useScrollbarPersonalizada();
   const ciclo = CICLOS.find((c) => c.id === cicloActivoId);
   const hoy = hoyLocal();
+  const totalSemanas = (ciclo?.semanas ?? []).length;
+
+  useEffect(() => {
+    const caja = contenedorRef.current;
+    const actual = caja?.querySelector('.widget-calendario-semanal-actual');
+    if (!caja || !actual) return;
+    caja.scrollTop += actual.getBoundingClientRect().top - caja.getBoundingClientRect().top - 12;
+  }, [contenedorRef, ciclo?.id, totalSemanas]);
 
   let contenido;
   if (!ciclo) {

@@ -154,3 +154,13 @@ export function materiasDeDocente(inscripciones, cicloId, docenteId) {
     .flatMap((i) => i.materias.filter((m) => m.docenteId === docenteId).map((m) => ({ ...m, grupoId: i.grupoId })))
     .filter((m, i, lista) => lista.findIndex((x) => x.grupoId === m.grupoId && x.materia === m.materia) === i);
 }
+
+export function claseEnCurso(horario, horasClase, ahora) {
+  const dia = ahora.getDay();
+  const hora = `${String(ahora.getHours()).padStart(2, '0')}:${String(ahora.getMinutes()).padStart(2, '0')}`;
+  return (horario ?? []).some((b) => {
+    if (b.dia !== dia) return false;
+    const h = horasClase.find((x) => x.id === b.hora);
+    return !!h && hora >= h.inicio && hora < h.fin;
+  });
+}

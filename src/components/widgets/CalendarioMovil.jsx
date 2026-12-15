@@ -22,7 +22,7 @@ export default function CalendarioMovil() {
   useEffect(() => {
     const caja = contenedorRef.current;
     const actual = caja?.querySelector('.widget-calendario-semanal-actual');
-    if (caja && actual) caja.scrollTop = actual.offsetTop - caja.offsetTop - 8;
+    if (caja && actual) caja.scrollTop += actual.getBoundingClientRect().top - caja.getBoundingClientRect().top - 8;
   }, [contenedorRef, ciclo?.id, filas.length]);
 
   if (!ciclo || filas.length === 0) return null;

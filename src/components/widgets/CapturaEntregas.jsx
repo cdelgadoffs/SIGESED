@@ -8,7 +8,7 @@ import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto, ordenarPorTexto } from '../../utils/registros.js';
 import { fechaCorta, hoyLocal } from '../../utils/fechas.js';
-import { TIPO_EXAMEN, criteriosEfectivos, dentroDeSemana, formatoPuntos, registrosDeClase, semanaDeExamenes, casillasActivas, casillasSinTarea, plazoDe, estadoPlazo, estatusPermitidos, ESTATUS_SIN_ENTREGA, ESTATUS_JUSTIFICADA, tonoEstatus, valorCasilla } from '../../utils/planTrabajo.js';
+import { TIPO_EXAMEN, criteriosEfectivos, dentroDeSemana, formatoPuntos, registrosDeClase, semanaDeExamenes, casillasActivas, casillasSinTarea, plazoDe, estadoPlazo, estatusPermitidos, ESTATUS_SIN_ENTREGA, ESTATUS_JUSTIFICADA, ESTATUS_REPROGRAMAR, semanaDeCierre, tonoEstatus, valorCasilla } from '../../utils/planTrabajo.js';
 import { esAdministradorTI } from '../../utils/permisos.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import '../../styles/widgets/CapturaEntregas.css';
@@ -47,8 +47,12 @@ function Captura({ clase, criterio, numero }) {
   const marcados = alumnos.filter((e) => estatus[e.id]);
   const hoy = hoyLocal();
   let errorFecha = null;
+  const soloReprogramados = examen && !esTI && !dentroDeSemana(semanaDeExamenes(ciclo, SEMANAS_CICLO), hoy) && dentroDeSemana(semanaDeCierre(ciclo), hoy);
+  const previoDe = (id) => previos.find((r) => r.estudianteId === id)?.estatus ?? null;
   if (examen) {
-    if (!esTI && !dentroDeSemana(semanaDeExamenes(ciclo, SEMANAS_CICLO), hoy)) errorFecha = 'El examen solo se captura en la semana de exámenes.';
+    if (soloReprogramados) {
+      if (!alumnos.some((e) => previoDe(e.id) === ESTATUS_REPROGRAMAR)) errorFecha = 'En la semana de cierre solo se captura el examen de los alumnos marcados para reprogramar.';
+    } else if (!esTI && !dentroDeSemana(semanaDeExamenes(ciclo, SEMANAS_CICLO), hoy)) errorFecha = 'El examen solo se captura en la semana de exámenes.';
   } else if (!esTI && estadoDelPlazo === 'programada') errorFecha = `Este registro se abre el ${fechaCorta(plazo.abre)}.`;
   else if (!esTI && estadoDelPlazo === 'sin-calendario') errorFecha = 'El ciclo no tiene configurada la semana de este registro.';
   const fueraDeSemana = bloqueada && marcados.some((e) => estatus[e.id] !== ESTATUS_JUSTIFICADA && estatus[e.id] !== estatusPrevio(e.id));
@@ -151,8 +155,8 @@ function Captura({ clase, criterio, numero }) {
         {alumnos.map((e) => {
           const id = estatus[e.id] ?? (vencida ? ESTATUS_SIN_ENTREGA : null);
           const actual = ESTATUS_ENTREGA.find((x) => x.id === id);
-          const editableFila = !bloqueada || puedeJustificar(e.id);
-          const texto = examen && actual ? (actual.id === 'entregada' ? 'Presentó' : 'No presentó') : (actual?.nombre ?? 'Sin registrar');
+          const editableFila = soloReprogramados ? previoDe(e.id) === ESTATUS_REPROGRAMAR : (!bloqueada || puedeJustificar(e.id));
+          const texto = examen && actual ? ({ entregada: 'Presentó', [ESTATUS_REPROGRAMAR]: 'Reprogramar' }[actual.id] ?? 'No presentó') : (actual?.nombre ?? 'Sin registrar');
           return (
             <div key={e.id} className="widget-captura-entregas-fila">
               <span className="widget-captura-entregas-alumno">{nombreCompleto(e)}</span>

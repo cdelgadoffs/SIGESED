@@ -24,8 +24,8 @@ export const CATALOGOS_SEMILLA = {
   roles: [
     { id: 'administrador-ti', nombre: 'Administrador TI', maximo: 1, asignacion: 'entra-id', permisos: { '*': 'editar' } },
     { id: 'director', nombre: 'Director Administrativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
-    { id: 'coordinador-educativo', nombre: 'Coordinador educativo', maximo: null, asignacion: 'registro', permisos: { '*': 'editar' } },
-    { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'editar' } },
+    { id: 'coordinador-educativo', nombre: 'Coordinador educativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'editar' } },
+    { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: 1, asignacion: 'registro', acciones: ['estudiantes.crear', 'estudiantes.editar', 'estudiantes.estado'], permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', planTrabajo: 'ninguno', cursos: 'ninguno', bitacora: 'editar' } },
     { id: 'docente', nombre: 'Docente', maximo: null, asignacion: 'registro', permisos: { inicio: 'ver', horarios: 'ver', evaluaciones: 'propio', bitacora: 'editar', planTrabajo: 'propio' } },
     { id: 'estudiante', nombre: 'Estudiante', maximo: null, asignacion: 'google-estudiante', permisos: { horarios: 'propio', planTrabajo: 'propio', asistencia: 'propio', kardex: 'propio' } },
     { id: 'secretario', nombre: 'Secretario', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
@@ -33,6 +33,15 @@ export const CATALOGOS_SEMILLA = {
   programasEducativos: [
     { id: 'bachillerato', nombre: 'Bachillerato' },
     { id: 'licenciatura-pedagogia', nombre: 'Licenciatura en Pedagogía' },
+  ],
+  parentescos: [
+    { id: 'madre', nombre: 'Madre' },
+    { id: 'padre', nombre: 'Padre' },
+    { id: 'abuelo', nombre: 'Abuela / Abuelo' },
+    { id: 'tio', nombre: 'Tía / Tío' },
+    { id: 'hermano', nombre: 'Hermana / Hermano' },
+    { id: 'conyuge', nombre: 'Cónyuge' },
+    { id: 'otro', nombre: 'Otro' },
   ],
   tiempos: [
     { id: '1-anio', nombre: '1 año' },
@@ -67,6 +76,7 @@ export const CATALOGOS_SEMILLA = {
     { id: 'entregada', nombre: 'Entregada', factor: 1 },
     { id: 'justificada', nombre: 'Justificada', factor: 0.5 },
     { id: 'sin-entrega', nombre: 'Sin entrega', factor: 0 },
+    { id: 'reprogramar', nombre: 'Reprogramar', factor: 0, soloExamen: true },
   ],
   reglasPlanTrabajo: [
     { id: 'faltasParaNP', nombre: 'Faltas por materia que dan NP', valor: 3 },

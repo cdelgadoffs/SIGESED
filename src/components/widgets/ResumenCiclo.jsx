@@ -11,7 +11,8 @@ import { esAdministradorTI, esSoloDocente } from '../../utils/permisos.js';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { ESTADOS_CICLO, diasEntre, fechaDiaMes, hoyLocal } from '../../utils/fechas.js';
-import { inscripcionDe, tramosHorario, tipoHorario } from '../../utils/inscripciones.js';
+import { claseEnCurso, inscripcionDe, personalizadasDe, tramosHorario, tipoHorario } from '../../utils/inscripciones.js';
+import { useAhora } from '../../hooks/useAhora.js';
 import { nombreCompleto, nombreDeCatalogo } from '../../utils/registros.js';
 import '../../styles/widgets/ResumenCiclo.css';
 
@@ -38,6 +39,7 @@ export default function ResumenCiclo() {
   const { abrirPanelControl, setGrupoEnInscripcionId } = useUI();
   const { puede, rolesSesion, rolActivo, cuentaActiva } = useAuth();
   const soloDocente = esSoloDocente(rolesSesion.filter(rolActivo));
+  const ahora = useAhora();
   const superusuario = puede('inicio', 'editar') && esAdministradorTI(rolesSesion.filter(rolActivo));
   const [porEditar, setPorEditar] = useState(null);
   const ciclo = CICLOS.find((c) => c.id === cicloActivoId);
@@ -56,7 +58,8 @@ export default function ResumenCiclo() {
   const inscritos = GRUPOS
     .map((g) => ({ grupo: g, materias: inscripcionDe(INSCRIPCIONES, ciclo.id, g.id)?.materias ?? [] }))
     .map((e) => (soloDocente ? { ...e, materias: e.materias.filter((m) => m.docenteId === cuentaActiva?.usuario) } : e))
-    .filter((e) => e.materias.length > 0);
+    .filter((e) => e.materias.length > 0 || (soloDocente && personalizadasDe(INSCRIPCIONES, ciclo.id, e.grupo.id).some((p) => p.materias.some((m) => m.docenteId === cuentaActiva?.usuario))));
+  const clasesHoy = ciclo.estado === 'en-curso' && !ciclo.asuetoHoy;
   const docentes = new Set(inscritos.flatMap((e) => e.materias.map((m) => m.docenteId)).filter(Boolean));
   const totalMaterias = inscritos.reduce((n, e) => n + e.materias.length, 0);
   const avance = avanceDe(ciclo, hoy);
@@ -124,9 +127,13 @@ export default function ResumenCiclo() {
               {materias.map((m) => {
                 const materia = MATERIAS.find((x) => x.id === m.materia);
                 const docente = PERSONAL.find((p) => p.id === m.docenteId);
+                const enCurso = clasesHoy && claseEnCurso(m.horario, HORAS_CLASE, ahora);
                 return (
-                  <div key={m.materia} className="widget-resumen-ciclo-materia">
-                    <span className="widget-resumen-ciclo-materia-nombre">{materia ? `${materia.clave} · ${materia.nombre}` : m.materia}</span>
+                  <div key={m.materia} className={'widget-resumen-ciclo-materia' + (enCurso ? ' widget-resumen-ciclo-en-curso' : '')}>
+                    <span className="widget-resumen-ciclo-materia-nombre">
+                      {enCurso && <span className="widget-resumen-ciclo-en-curso-etiqueta">En curso</span>}
+                      {materia ? `${materia.clave} · ${materia.nombre}` : m.materia}
+                    </span>
                     <span>{docente ? nombreCompleto(docente) : 'Sin docente'}</span>
                     <span className="widget-resumen-ciclo-materia-horario">
                       {tipo === null ? 'Sin horario (Online)' : m.horario.length === 0 ? 'Sin horario' : tramosHorario(m.horario, HORAS_CLASE).map((t, k) => (
@@ -137,7 +144,7 @@ export default function ResumenCiclo() {
                 );
               })}
             </div>
-            <HorariosPersonalizados grupo={grupo} />
+            <HorariosPersonalizados grupo={grupo} docenteId={soloDocente ? cuentaActiva?.usuario : null} ahora={clasesHoy ? ahora : null} />
           </Card>
         );
       })}

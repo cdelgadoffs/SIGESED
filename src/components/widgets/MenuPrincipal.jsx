@@ -5,6 +5,8 @@ import { moduloDeVista } from '../../utils/permisos.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import '../../styles/widgets/MenuPrincipal.css';
+import { actaDisponibleParaDocente } from '../../utils/planTrabajo.js';
+import { esSoloDocente } from '../../utils/permisos.js';
 
 const ITEMS_MENU_PRINCIPAL = [
   { id: 'inicio', label: 'Inicio', icono: 'ri-home-4-line', destacado: true },
@@ -39,7 +41,9 @@ const ITEMS_MENU_PRINCIPAL = [
 
 export default function MenuPrincipal() {
   const registros = useRegistros();
-  const { puede } = useAuth();
+  const { puede, puedeAccion } = useAuth();
+  const sesion = useAuth();
+  const actaVisible = !esSoloDocente(sesion.rolesSesion.filter(sesion.rolActivo)) || actaDisponibleParaDocente(registros.PLAN_TRABAJO, sesion.cuentaActiva?.usuario);
   const { setEdicionPlanTrabajo, vistaActual, setVistaActual, abrirNuevoRegistro, registrosAbierto, setRegistrosAbierto, planTrabajoAbierto, setPlanTrabajoAbierto, registroSeleccionadoId, setRegistroSeleccionadoId } = useUI();
 
   function irA(vista) {
@@ -85,7 +89,7 @@ export default function MenuPrincipal() {
 
   return (
     <div className="widget-menu-principal">
-      {ITEMS_MENU_PRINCIPAL.filter((item) => puede(item.hijos ? moduloDeVista(item.hijos[0].id) : item.id)).map((item) => {
+      {ITEMS_MENU_PRINCIPAL.filter((item) => puede(item.hijos ? moduloDeVista(item.hijos[0].id) : item.id) && (item.id !== 'evaluaciones' || actaVisible)).map((item) => {
         if (item.secciones && puede(item.id, item.nivelSecciones)) {
           const activo = vistaActual === item.id;
           return (
@@ -128,10 +132,10 @@ export default function MenuPrincipal() {
             </BotonSeleccionableMenu>
             {registrosAbierto && (
               <SubMenuDD
-                items={item.hijos.map((h) => ({ id: h.id, nombre: h.nombre, badge: registros[h.lista].length }))}
+                items={item.hijos.map((h) => ({ id: h.id, nombre: h.nombre, badge: registros[h.lista].length, agregar: puedeAccion('matricula', `${h.id}.crear`) }))}
                 activoId={vistaActual}
                 onSeleccionar={setVistaActual}
-                onAgregar={puede('matricula', 'editar') ? agregar : undefined}
+                onAgregar={agregar}
                 iconoAgregar="+"
               />
             )}

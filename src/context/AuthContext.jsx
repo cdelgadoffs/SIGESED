@@ -106,8 +106,15 @@ export function AuthProvider({ children }) {
     });
   }
 
+  function puedeAccion(modulo, accion) {
+    if (puede(modulo, 'editar')) return true;
+    const porRol = cuentaActiva?.permisosPorRol ?? {};
+    return (cuentaActiva?.roles ?? []).some((rol) => rolActivo(rol) && (porRol[rol]?.acciones ?? []).includes(accion));
+  }
+
   const value = {
     puede,
+    puedeAccion,
     cuentaActiva,
     cargandoSesion,
     rolesSesion: cuentaActiva?.roles ?? [],

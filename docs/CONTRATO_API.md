@@ -335,7 +335,7 @@ Rol `estudiante` del catálogo `roles` (`asignacion: 'google-estudiante'`: no se
 ### Mención honorífica
 
 - **Dato (`MencionHonorifica`, almacén `menciones`, `DB_VERSION` 24):** `{ id, estudianteId, motivo: 'titulacion', fecha (AAAA-MM-DD), folio, version, creadoEn, creadoPor }`. Una por estudiante y motivo (`VALIDACION`). **Folio oficial** `MH-<año de la fecha>-NNNN`, consecutivo y único (no se reutiliza al revocar). Se otorga a mano (no hay criterio automático).
-- **Operaciones:** `listarMenciones()`; `otorgarMencion({ estudianteId, fecha })` y `revocarMencion(id)`: **solo Administrador TI y Coordinador educativo** (`PERMISO_DENEGADO`). Eliminar un estudiante con mención da `CON_EVALUACIONES`.
+- **Operaciones:** `listarMenciones()`; `otorgarMencion({ estudianteId, fecha })` y `revocarMencion(id)`: **solo Administrador TI y Coordinador educativo** (`PERMISO_DENEGADO`). Otorgar exige promedio general del kárdex de **9.50 o más** (`PROMEDIO_INSUFICIENTE`); el Administrador TI está exento. Eliminar un estudiante con mención da `CON_EVALUACIONES`.
 - **Rol `director`:** su nombre oficial es **«Director Administrativo»** (`DB_VERSION` 24 reescribe el catálogo `roles`). Es quien firma la mención.
 
 
@@ -358,6 +358,15 @@ Derivado al leer, nunca se guarda. `rendimiento` = promedio del `acumulado` de c
 
 ## Cuatrimestre del estudiante
 
+`Estudiante` tutor: `tutorPropio` (booleano, por omisión `false`); si es `false` son obligatorios `tutorNombre` (máx. 200, capitalizado), `tutorParentesco` (catálogo `parentescos`), `tutorTelefono` (10 dígitos) y `tutorCorreo` (correo válido de cualquier dominio, minúsculas, máx. 150); si es `true` se guardan vacíos. `VALIDACION` si faltan o no tienen formato.
+
 `Estudiante.cuatrimestre`: entero 1–9 (por omisión 1; los registros anteriores se leen como 1), editable con `crearEstudiante`/`editarEstudiante`. `concluirCiclo` de un ciclo iniciado suma un módulo (`modulosCuatrimestre`, interno) a cada estudiante activo inscrito en él (horario del grupo o personalizado) y cada 2 módulos sube `cuatrimestre` en 1, hasta 9. `miEspacioEstudiante().estudiante` incluye `cuatrimestre` y `matricula`.
 
 - `miEspacioEstudiante()`: `calificaciones` se reemplazó por `boletas: [{ cicloId, anio, calificaciones: [{ materia, calificacion | null }], promedio, observaciones }]`, una por cada ciclo **concluido** con acta guardada del estudiante (sin las materias registradas en kárdex fuera del ciclo), del más reciente al más antiguo.
+
+## Examen reprogramado y acta
+
+- Catálogo `estatusEntrega` agrega `{ id: 'reprogramar', nombre: 'Reprogramar', factor: 0, soloExamen: true }`: solo vale en el examen (en otro criterio, `VALIDACION`).
+- `registrarEntregas` del examen: en la semana de exámenes, cualquier estatus; en la semana de cierre (8), solo cambios de alumnos cuyo estatus previo es `reprogramar` hacia otro estatus; fuera de ambas, `VALIDACION`. El Administrador TI no está sujeto.
+- `guardarEvaluacion`: para cada calificación nueva o cambiada (salvo TI), si el examen del alumno en esa clase es `reprogramar`, `VALIDACION`; además exige que todos los alumnos de la clase tengan estatus de examen (docente y Coordinación).
+- `miEspacioEstudiante`: el examen reprogramado llega como `examen: { reprogramado: true, presento: false, calificacion: null }`.

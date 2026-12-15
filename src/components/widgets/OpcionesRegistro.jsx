@@ -29,8 +29,8 @@ export default function OpcionesRegistro({ descripcion, onEditar, onEliminar }) 
 
   return (
     <div className="widget-opciones-registro" onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => e.stopPropagation()}>
-      <BotonIcono icono="ri-pencil-line" ariaLabel="Editar" onClick={onEditar} />
-      <BotonIcono icono="ri-delete-bin-line" ariaLabel="Eliminar" onClick={() => setConfirmando(true)} />
+      {onEditar && <BotonIcono icono="ri-pencil-line" ariaLabel="Editar" onClick={onEditar} />}
+      {onEliminar && <BotonIcono icono="ri-delete-bin-line" ariaLabel="Eliminar" onClick={() => setConfirmando(true)} />}
       <Modal abierto={confirmando} titulo="Eliminar registro" onCerrar={cerrar}>
         <p className="widget-opciones-registro-mensaje">¿Eliminar {descripcion}? Esta acción no se puede deshacer.</p>
         {error && <p className="widget-opciones-registro-error">{error}</p>}

@@ -31,59 +31,92 @@
 }
 .widget-temarios-docentes-card {
   flex-shrink: 0;
-  padding: 12px 14px;
+  padding: 14px;
   border: 1px solid #e3e8f0;
-  border-radius: 8px;
+  border-radius: 10px;
   background: #fff;
-}
-.widget-temarios-docentes-card h3 {
   display: flex;
-  align-items: center;
-  gap: 6px;
-  margin: 0 0 8px;
-  font-size: 14px;
-  font-weight: 600;
-  color: #1a1a1a;
-}
-.widget-temarios-docentes-card h3 i {
-  color: #1a56db;
-}
-.widget-temarios-docentes-grupo {
-  display: flex;
-  align-items: center;
+  flex-direction: column;
   gap: 10px;
-  padding: 8px 0;
-  border-top: 1px solid #f0f0f0;
-}
-.widget-temarios-docentes-grupo-info {
-  flex: 1;
-  min-width: 0;
-}
-.widget-temarios-docentes-grupo-info strong {
-  font-size: 12.5px;
-  color: #2c4770;
-}
-.widget-temarios-docentes-grupo-info ul {
-  margin: 2px 0 0;
-  padding: 0;
-  list-style: none;
-  font-size: 12px;
-  color: #555;
 }
 .widget-temarios-docentes-card-encabezado {
   display: flex;
   align-items: center;
-  justify-content: space-between;
   gap: 10px;
-  margin-bottom: 8px;
 }
-.widget-temarios-docentes-card-encabezado h3 {
-  margin: 0;
+.widget-temarios-docentes-persona {
+  flex: 1;
   min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+.widget-temarios-docentes-persona h3 {
+  margin: 0;
+  font-size: 14px;
+  font-weight: 600;
+  line-height: 1.25;
+  color: #1a1a1a;
+}
+.widget-temarios-docentes-persona span {
+  font-size: 11.5px;
+  color: #6b7280;
 }
 .widget-temarios-docentes-card-encabezado button {
   flex-shrink: 0;
   white-space: nowrap;
+}
+.widget-temarios-docentes-grupo {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px;
+  border-radius: 8px;
+  background: #f7f9fc;
+}
+.widget-temarios-docentes-grupo-nombre {
+  align-self: flex-start;
+  padding: 1px 8px;
+  border-radius: 999px;
+  background: #2c4770;
+  color: #fff;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+}
+.widget-temarios-docentes-grupo ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.widget-temarios-docentes-grupo li {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  font-size: 12.5px;
+  color: #374151;
+}
+.widget-temarios-docentes-clave {
+  flex-shrink: 0;
+  min-width: 36px;
+  font-size: 11px;
+  font-weight: 700;
+  color: #1a56db;
+}
+.widget-temarios-docentes-materia {
+  min-width: 0;
+}
+.widget-temarios-docentes-sin-temario {
+  opacity: 0.6;
+}
+.widget-temarios-docentes-grupo li em {
+  flex-shrink: 0;
+  margin-left: auto;
+  font-size: 10.5px;
+  font-style: normal;
+  color: #b45309;
 }
 .widget-temarios-docentes-impresion {
   position: absolute;
@@ -91,4 +124,8 @@
   height: 0;
   border: 0;
   visibility: hidden;
+}
+.widget-temarios-docentes-card {
+  border-color: #dfe3e8;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 8px rgba(16, 24, 40, 0.06);
 }

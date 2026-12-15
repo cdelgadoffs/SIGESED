@@ -5,7 +5,7 @@ import {
   obtenerTodos, obtener, guardar, escribirVarios, DB_VERSION, almacenesRespaldo, leerTodo, reemplazarTodo,
 } from './db.js';
 import {
-  usuarioActual, esSuperusuario, exigirEscritura, alcanceEscritura, calificacionesDelDocente, fijarSesion, sesionDeTokenEntra, sesionDeTokenGoogle, exigirRol, ROL_ADMINISTRADOR_TI, armarRespaldo, validarRespaldo, prepararRegistro, exigirVersion,
+  usuarioActual, esSuperusuario, exigirPromedioMencion, exigirAccion, exigirEscritura, alcanceEscritura, calificacionesDelDocente, fijarSesion, sesionDeTokenEntra, sesionDeTokenGoogle, exigirRol, ROL_ADMINISTRADOR_TI, armarRespaldo, validarRespaldo, prepararRegistro, exigirVersion,
   exigirPlantel, generarMatricula, ordenarPersonas, validarRolesDisponibles, validarRolesAsignables, ciclosDelAnio, ordenarCiclos,
   prepararEvaluacion, idEvaluacion, conPromedio,
   validarNombreGrupoUnico, ordenarGrupos,
@@ -15,7 +15,7 @@ import {
   exigirEstudiante, nombreParaEstudiante, cicloDelEstudiante, avanceDelAlumno,
   validarFechaReporte, cicloDeFecha, ordenarReportes,
   prepararCalificacionKardex, validarMateriaKardexUnica, armarKardex, materiasAcreditadas, exigirNoAcreditadas, prepararMateriaManual,
-  alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, prepararSinTarea, exigirCasillaVigente, esJustificable, esEntregaProgramada, semanaInicioDe, exigirSemanasInicioFijas, rendimientoDe, avanzarCuatrimestre, plazosDeClase, prepararProgramacion, ALCANCE_GLOBAL,
+  alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, prepararSinTarea, exigirCasillaVigente, esJustificable, esEntregaProgramada, semanaInicioDe, exigirSemanasInicioFijas, rendimientoDe, avanzarCuatrimestre, exigirVentanaExamen, exigirExamenParaActa, SEMANA_CIERRE, CRITERIO_EXAMEN, plazosDeClase, prepararProgramacion, ALCANCE_GLOBAL,
   filaReprobada, recuperacionesDe, cicloParaCurso, exigirCursoModificable, fechaDeCurso, folioSiguiente, prepararMencion, prepararCurso, cursoConDerivados, ordenarCursos,
 } from './reglas.js';
 import {
@@ -211,11 +211,12 @@ export async function eliminarPersonal(id) {
 }
 
 export async function listarEstudiantes() {
-  return ordenarPersonas((await obtenerTodos(STORE_ESTUDIANTES)).map((e) => ({ ...e, genero: e.genero ?? '', activo: e.activo ?? true, cuatrimestre: e.cuatrimestre ?? 1 })));
+  return ordenarPersonas((await obtenerTodos(STORE_ESTUDIANTES)).map((e) => ({ ...e, genero: e.genero ?? '', activo: e.activo ?? true, cuatrimestre: e.cuatrimestre ?? 1, tutorPropio: e.tutorPropio ?? false })));
 }
 
 export async function crearEstudiante(datos) {
-  exigirEscritura('matricula');
+  exigirAccion('matricula', 'estudiantes.crear', 'Tu rol no permite registrar estudiantes.');
+  if (Number(datos?.cuatrimestre ?? 1) !== 1) exigirAccion('matricula', 'estudiantes.cuatrimestre', 'Tu rol no permite asignar el cuatrimestre: el estudiante empieza en el 1°.');
   const limpio = await validarPersona('estudiante', datos);
   const existentes = new Set((await obtenerTodos(STORE_ESTUDIANTES)).map((e) => e.matricula));
   const registro = nuevoRegistro({ matricula: generarMatricula(limpio, existentes), ...limpio });
@@ -224,9 +225,15 @@ export async function crearEstudiante(datos) {
 }
 
 export async function editarEstudiante(id, version, cambios) {
-  exigirEscritura('matricula');
   if (cambios && 'matricula' in cambios) throw new ApiError('VALIDACION', 'La matrícula no se puede cambiar.');
   const actual = await exigirExistente(STORE_ESTUDIANTES, id, 'El registro no existe.');
+  const cambia = (campo) => cambios && campo in cambios && String(cambios[campo]) !== String(actual[campo] ?? (campo === 'activo' ? true : campo === 'cuatrimestre' ? 1 : ''));
+  const otros = Object.keys(cambios ?? {}).filter((c) => !['activo', 'cuatrimestre', 'grupo'].includes(c) && cambia(c));
+  if (otros.length > 0) exigirAccion('matricula', 'estudiantes.editar', 'Tu rol no permite editar estudiantes.');
+  if (cambia('activo')) exigirAccion('matricula', 'estudiantes.estado', 'Tu rol no permite activar o desactivar estudiantes.');
+  if (cambia('cuatrimestre')) exigirAccion('matricula', 'estudiantes.cuatrimestre', 'Tu rol no permite cambiar el cuatrimestre.');
+  if (cambia('grupo')) exigirAccion('matricula', 'estudiantes.grupo', 'Tu rol no permite cambiar de grupo al estudiante.');
+  if (!otros.length && !cambia('activo') && !cambia('cuatrimestre') && !cambia('grupo')) exigirAccion('matricula', 'estudiantes.editar', 'Tu rol no permite editar estudiantes.');
   exigirVersion(actual, version);
   const registro = registroEditado(actual, await validarPersona('estudiante', { activo: true, ...actual, ...cambios }));
   await guardar(STORE_ESTUDIANTES, registro);
@@ -453,6 +460,17 @@ export async function guardarEvaluacion(estudianteId, cicloId, version, datos) {
   const fuera = await acreditadasFuera(estudianteId, cicloId);
   const nombreMateria = (id) => materias.find((m) => m.id === id)?.nombre ?? id;
   exigirNoAcreditadas(limpio.calificaciones.map((c) => c.materia), fuera, nombreMateria);
+  if (!esSuperusuario()) {
+    const [plan, clases] = await Promise.all([leerPlan(cicloId), clasesDelCiclo(cicloId)]);
+    const anteriores = actual?.calificaciones ?? [];
+    limpio.calificaciones
+      .filter((c) => anteriores.find((a) => a.materia === c.materia)?.calificacion !== c.calificacion)
+      .forEach((c) => {
+        const clase = clases.find((x) => x.materia === c.materia && x.alumnos.includes(estudianteId));
+        const examen = clase ? plan.registros.filter((r) => deClase(clase)(r) && r.criterio === CRITERIO_EXAMEN) : [];
+        exigirExamenParaActa(clase, examen, estudianteId, nombreMateria(c.materia));
+      });
+  }
   const sugeridas = await sugeridasDelEstudiante(cicloId, estudianteId);
   limpio.calificaciones = aplicarSugeridas(limpio.calificaciones, actual?.calificaciones ?? [], (m) => sugeridas.get(m) ?? null, nombreMateria);
   let evaluacion;
@@ -694,6 +712,7 @@ export async function listarMenciones() {
 export async function otorgarMencion(datos) {
   exigirRol([ROL_ADMINISTRADOR_TI, 'coordinador-educativo'], 'Solo el Administrador TI y el Coordinador educativo otorgan menciones honoríficas.');
   const estudiante = await exigirExistente(STORE_ESTUDIANTES, datos?.estudianteId, 'El estudiante no existe.');
+  if (!esSuperusuario()) exigirPromedioMencion(kardexDe(estudiante.id, await cargarAcademico()).promedioGeneral);
   const registro = nuevoRegistro(prepararMencion(datos, estudiante, await obtenerTodos(STORE_MENCIONES)));
   await guardar(STORE_MENCIONES, registro);
   return registro;
@@ -922,7 +941,7 @@ export async function registrarEntregas(cicloId, datos) {
     if (esSuperusuario()) {
       const dentro = semana && hoyServidor() >= semana.inicio && hoyServidor() <= semana.fin && limpio.fecha >= semana.inicio && limpio.fecha <= semana.fin;
       if (!dentro) rastro = `${new Date().toISOString()} ${usuarioActual().id}`;
-    } else exigirSemanaExamenes(semana, hoyServidor(), limpio.fecha);
+    } else exigirVentanaExamen(semana, (ciclo.semanas ?? []).find((s) => s.numero === SEMANA_CIERRE), hoyServidor(), limpio.registros, previos);
   }
   const requerida = (catalogos.reglasPlanTrabajo ?? []).find((r) => r.id === 'asistenciaRequerida')?.valor === true;
   exigirAsistencia(requerida, new Set(), limpio.registros);

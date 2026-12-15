@@ -76,22 +76,27 @@ export default function TemariosDocentes() {
           return (
           <section key={d.id} className="widget-temarios-docentes-card">
             <div className="widget-temarios-docentes-card-encabezado">
-              <h3><i className="ri-user-line" /> {nombreCompleto(d)}</h3>
+              <div className="widget-temarios-docentes-persona">
+                <h3>{nombreCompleto(d)}</h3>
+                <span>{`${grupos.length} ${grupos.length === 1 ? 'grupo' : 'grupos'} · ${grupos.reduce((n, g) => n + g.materias.length, 0)} materias`}</span>
+              </div>
               <BotonS variant="claro" disabled={!disponible} onClick={() => generar(d, grupos)}>
                 <i className="ri-file-pdf-2-line" /> PDF
               </BotonS>
             </div>
             {grupos.map((g) => (
-                <div key={g.grupo.id} className="widget-temarios-docentes-grupo">
-                  <div className="widget-temarios-docentes-grupo-info">
-                    <strong>{g.grupo.nombre}</strong>
-                    <ul>
-                      {g.materias.map((m) => (
-                        <li key={m.id}>{`${m.clave} · ${m.nombre}${tieneTemario(m) ? '' : ' (sin temario)'}`}</li>
-                      ))}
-                    </ul>
-                  </div>
-                </div>
+              <div key={g.grupo.id} className="widget-temarios-docentes-grupo">
+                <span className="widget-temarios-docentes-grupo-nombre">{g.grupo.nombre}</span>
+                <ul>
+                  {g.materias.map((m) => (
+                    <li key={m.id} className={tieneTemario(m) ? undefined : 'widget-temarios-docentes-sin-temario'}>
+                      <span className="widget-temarios-docentes-clave">{m.clave}</span>
+                      <span className="widget-temarios-docentes-materia">{m.nombre}</span>
+                      {!tieneTemario(m) && <em>sin temario</em>}
+                    </li>
+                  ))}
+                </ul>
+              </div>
             ))}
           </section>
           );

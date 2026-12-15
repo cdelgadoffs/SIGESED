@@ -122,3 +122,32 @@
 .widget-bitacora-calificaciones-navegable {
   cursor: pointer;
 }
+
+.widget-bitacora-calificaciones-reprogramados {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 12px 14px;
+  border: 1px solid #fed7aa;
+  border-left: 3px solid #ea580c;
+  border-radius: 8px;
+  background: #fff7ed;
+}
+.widget-bitacora-calificaciones-reprogramados h3 {
+  margin: 0 0 2px;
+  font-size: 13px;
+  font-weight: 700;
+  color: #c2410c;
+}
+.widget-bitacora-calificaciones-reprogramado {
+  display: grid;
+  grid-template-columns: minmax(0, 1.2fr) minmax(0, 1.5fr) minmax(0, 1fr);
+  gap: 10px;
+  font-size: 12.5px;
+  color: #444;
+}
+.widget-bitacora-calificaciones-tabla-wrap,
+.widget-bitacora-calificaciones-reprogramados {
+  border-color: #dfe3e8;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 8px rgba(16, 24, 40, 0.06);
+}
