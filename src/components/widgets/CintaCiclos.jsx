@@ -6,7 +6,7 @@ import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import OpcionesNavegacion from './OpcionesNavegacion.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { navegaCiclos } from '../../utils/permisos.js';
+import { navegaAnios, navegaCiclos } from '../../utils/permisos.js';
 import { ESTADOS_CICLO } from '../../utils/fechas.js';
 import '../../styles/widgets/CintaCiclos.css';
 
@@ -14,12 +14,13 @@ export default function CintaCiclos() {
   const { CICLOS, cicloActivoId, seleccionarCiclo, CARGA } = useRegistros();
   const { rolesSesion, rolActivo } = useAuth();
   const navega = navegaCiclos(rolesSesion.filter(rolActivo));
+  const cambiaAnio = navegaAnios(rolesSesion.filter(rolActivo));
   const [anioManual, setAnioManual] = useState(null);
   const enCurso = CICLOS.find((c) => c.estado === 'en-curso');
   const semana = enCurso?.semanaActual;
 
   const anioActivo = CICLOS.find((c) => c.id === cicloActivoId)?.anio ?? null;
-  const anio = anioManual ?? anioActivo ?? new Date().getFullYear();
+  const anio = (cambiaAnio ? anioManual : null) ?? anioActivo ?? new Date().getFullYear();
   const anios = Array.from(new Set([...CICLOS.map((c) => c.anio), anio])).sort((a, b) => a - b);
   const ciclos = CICLOS
     .filter((c) => (navega ? c.anio === anio : c.id === cicloActivoId))
@@ -32,7 +33,8 @@ export default function CintaCiclos() {
 
   return (
     <div className="widget-cinta-ciclos">
-      {navega && (<>
+      {!cambiaAnio && <span className="widget-cinta-ciclos-anio">Ciclos {anio}</span>}
+      {cambiaAnio && (<>
       <OpcionesNavegacion
         onAnterior={() => setAnioManual(anio - 1)}
         onSiguiente={() => setAnioManual(anio + 1)}

@@ -20,7 +20,7 @@ export default function EvaluacionesMovil() {
   const ciclo = CICLOS[indice];
   const estado = ciclo ? ESTADOS_CICLO[ciclo.estado] : null;
 
-  const soloPropios = !puede('evaluaciones', 'editar');
+  const soloPropios = puede('evaluaciones', 'propio') && !puede('evaluaciones', 'editar');
   const disponibles = segunEstado(soloPropios ? estudiantesDelDocente(ESTUDIANTES, INSCRIPCIONES, cicloActivoId, cuentaActiva?.usuario) : ESTUDIANTES, 'activos');
   const alumno = disponibles.find((e) => e.id === registroSeleccionadoId);
 

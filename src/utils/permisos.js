@@ -18,13 +18,43 @@ export function esAdministradorTI(rolesVigentes) {
 }
 
 export const ROL_ESTUDIANTE = 'estudiante';
+export const ROL_SECRETARIO = 'secretario';
+export const ROL_DIRECTOR = 'director';
 
 export function esEstudiante(roles) {
   return roles.includes(ROL_ESTUDIANTE);
 }
 
 export function navegaCiclos(rolesVigentes) {
-  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_ESTUDIANTE);
+  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_ESTUDIANTE && r !== ROL_SECRETARIO);
+}
+
+export function navegaAnios(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_ESTUDIANTE && r !== ROL_SECRETARIO);
+}
+
+export function imprimeHorarios(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_DIRECTOR);
+}
+
+export function imprimeTemarios(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DIRECTOR && r !== ROL_SECRETARIO);
+}
+
+export function imprimePersonalizados(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DOCENTE && r !== ROL_DIRECTOR && r !== ROL_SECRETARIO);
+}
+
+export function veVistaPreviaKardex(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_DIRECTOR);
+}
+
+export function veTemarios(rolesVigentes) {
+  return rolesVigentes.some((r) => r !== ROL_SECRETARIO);
+}
+
+export function esSoloSecretario(rolesVigentes) {
+  return rolesVigentes.length > 0 && rolesVigentes.every((r) => r === ROL_SECRETARIO);
 }
 
 export function esSoloDocente(rolesVigentes) {

@@ -1,14 +1,12 @@
 import { useEffect, useRef, useState } from 'react';
 import BotonS from '../base/BotonS.jsx';
-import IndicadorSync from '../base/IndicadorSync.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { veBoletas } from '../../utils/permisos.js';
 import { useUI } from '../../context/UIContext.jsx';
-import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado, CUATRIMESTRES } from '../../utils/registros.js';
-import { acreditadasFuera } from '../../utils/kardex.js';
-import { CALIFICACION_MINIMA, evaluacionDe, filasDeBoleta, materiasInscritas } from '../../utils/evaluaciones.js';
-import { ALTO_HOJA, ANCHO_HOJA, documentoBoleta } from '../../utils/boleta.js';
+import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado } from '../../utils/registros.js';
+import { evaluacionDe } from '../../utils/evaluaciones.js';
+import { ALTO_HOJA, ANCHO_HOJA, datosBoleta, documentoBoleta } from '../../utils/boleta.js';
 import { imprimirDocumento } from '../../utils/impresion.js';
 import { useScrollbarPersonalizada } from '../../hooks/useScrollbarPersonalizada.js';
 import logoIcom from '../../assets/Icom.png';
@@ -43,18 +41,11 @@ function Boleta() {
   }
 
   const documento = documentoBoleta({
-    institucion: PLANTEL?.institucion ?? '',
-    plantel: PLANTEL?.nombre ?? '',
-    ciclo: cicloActivoId,
-    alumno: nombreCompleto(alumno),
-    genero: alumno.genero,
-    cuatrimestre: CUATRIMESTRES[(alumno.cuatrimestre ?? 1) - 1],
-    filas: filasDeBoleta(materiasInscritas(MATERIAS, INSCRIPCIONES, cicloActivoId, alumno), evaluacion.calificaciones, acreditadasFuera(KARDEX.find((k) => k.estudianteId === alumno.id), cicloActivoId))
-      .map((f) => ({ ...f, reprobada: f.calificacion === CALIFICACION_MINIMA })),
-    promedio: evaluacion.promedio,
-    observaciones: evaluacion.observaciones,
-    logoIzquierdo: new URL(logoIcom, window.location.href).href,
-    logoDerecho: new URL(logo55, window.location.href).href,
+    ...datosBoleta({
+      alumno, cicloId: cicloActivoId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL,
+      logoIzquierdo: new URL(logoIcom, window.location.href).href,
+      logoDerecho: new URL(logo55, window.location.href).href,
+    }),
     hoja: true,
   });
 
@@ -70,7 +61,6 @@ function Boleta() {
   return (
     <div className="widget-vista-previa-boleta">
       <div className="widget-vista-previa-boleta-acciones">
-        <IndicadorSync estado={evaluacion.sincronizacion} />
         <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}>Imprimir / PDF</BotonS>
       </div>
       <div className="widget-vista-previa-boleta-zona">

@@ -54,3 +54,43 @@
     opacity: 1;
   }
 }
+
+.widget-lista-estudiantes-sidebar-grupo + .widget-lista-estudiantes-sidebar-grupo {
+  margin-top: 8px;
+  padding-top: 6px;
+  border-top: 1px solid #e5e7eb;
+}
+.widget-lista-estudiantes-sidebar-titulo {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 16px 4px;
+  font-size: 10.5px;
+  font-weight: 700;
+  letter-spacing: 0.6px;
+  text-transform: uppercase;
+}
+.widget-lista-estudiantes-sidebar-titulo i {
+  font-size: 13px;
+}
+.widget-lista-estudiantes-sidebar-grupo-pendientes .widget-lista-estudiantes-sidebar-titulo {
+  color: #b45309;
+}
+.widget-lista-estudiantes-sidebar-grupo-terminadas .widget-lista-estudiantes-sidebar-titulo {
+  color: #15803d;
+}
+.widget-lista-estudiantes-sidebar-conteo {
+  margin-left: auto;
+  padding: 0 7px;
+  border-radius: 10px;
+  background: currentColor;
+  color: #fff;
+  font-size: 10.5px;
+  line-height: 17px;
+}
+.widget-lista-estudiantes-sidebar-grupo-pendientes .widget-lista-estudiantes-sidebar-conteo {
+  background: #f59e0b;
+}
+.widget-lista-estudiantes-sidebar-grupo-terminadas .widget-lista-estudiantes-sidebar-conteo {
+  background: #16a34a;
+}

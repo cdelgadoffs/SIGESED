@@ -2,7 +2,7 @@ import { ApiError } from '../ApiError.js';
 import { CATALOGOS_SEMILLA } from './semilla.js';
 
 const DB_NAME = 'LocalAPI';
-export const DB_VERSION = 35;
+export const DB_VERSION = 39;
 
 export const STORE_CATALOGOS = 'catalogos';
 export const STORE_UNICOS = 'unicos';
@@ -116,7 +116,7 @@ function conectar() {
         ['roles', 'estatusEntrega', 'reglasPlanTrabajo'].forEach((nombre) => catalogos.put({ nombre, items: CATALOGOS_SEMILLA[nombre] }));
       }
       if (anterior >= 17 && anterior < 30) req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'estatusEntrega', items: CATALOGOS_SEMILLA.estatusEntrega });
-      if (anterior >= 17 && anterior < 35) req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'roles', items: CATALOGOS_SEMILLA.roles });
+      if (anterior >= 17 && anterior < 39) req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'roles', items: CATALOGOS_SEMILLA.roles });
       if (anterior >= 17 && anterior < 32) req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'parentescos', items: CATALOGOS_SEMILLA.parentescos });
       if (anterior === 27 || anterior === 28) req.transaction.objectStore(STORE_CATALOGOS).put({ nombre: 'roles', items: CATALOGOS_SEMILLA.roles });
       if (anterior === 25) req.transaction.objectStore(STORE_HOJA).clear();

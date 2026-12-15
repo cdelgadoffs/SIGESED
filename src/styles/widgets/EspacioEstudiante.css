@@ -318,3 +318,103 @@
   font-size: 10.5px;
   font-weight: 700;
 }
+
+.widget-espacio-estudiante-navegador {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 10px;
+  padding: 8px 10px;
+  background: #fff;
+  border: 1px solid #dfe3e8;
+  border-radius: 12px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05);
+}
+.widget-espacio-estudiante-navegador button {
+  width: 36px;
+  height: 36px;
+  border: 1px solid #d0d5dd;
+  border-radius: 10px;
+  background: #fff;
+  color: #1f2937;
+  font-size: 20px;
+  cursor: pointer;
+}
+.widget-espacio-estudiante-navegador button:disabled {
+  opacity: 0.35;
+  cursor: default;
+}
+.widget-espacio-estudiante-navegador-ciclo {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.widget-espacio-estudiante-navegador-ciclo strong {
+  font-size: 16px;
+}
+.widget-espacio-estudiante-navegador-ciclo span {
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+.widget-espacio-estudiante-sesiones {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px;
+  margin-top: 8px;
+}
+.widget-espacio-estudiante-sesion {
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  box-sizing: border-box;
+}
+.widget-espacio-estudiante-sesion-pasada {
+  background: #cbd5e1;
+}
+.widget-espacio-estudiante-sesion-hoy {
+  border-color: #2563eb;
+}
+.widget-espacio-estudiante-sesiones-faltas {
+  margin-left: 6px;
+  font-size: 11px;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-asistencia {
+  border-left: 4px solid #2563eb;
+  gap: 4px;
+}
+.widget-espacio-estudiante-asistencia .widget-espacio-estudiante-titulo i {
+  color: #2563eb;
+  margin-right: 4px;
+}
+.widget-espacio-estudiante-asistencia-boton {
+  margin-top: 8px;
+  padding: 10px;
+  border: none;
+  border-radius: 10px;
+  background: #2563eb;
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+}
+.widget-espacio-estudiante-asistencia-boton:disabled {
+  background: #cbd5e1;
+  color: #64748b;
+}
+.widget-espacio-estudiante-nota {
+  font-size: 11px;
+  color: #9ca3af;
+}
+.widget-espacio-estudiante-ventana-asistencia {
+  color: #15803d;
+}
+.widget-espacio-estudiante-ventana-retardo {
+  color: #b45309;
+}
+.widget-espacio-estudiante-ventana-cerrado {
+  color: #b91c1c;
+}

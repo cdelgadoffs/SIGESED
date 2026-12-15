@@ -1,3 +1,7 @@
+import { CALIFICACION_MINIMA, evaluacionDe, filasDeBoleta, materiasInscritas } from './evaluaciones.js';
+import { acreditadasFuera } from './kardex.js';
+import { nombreCompleto, CUATRIMESTRES } from './registros.js';
+
 export const LEMA = 'La enseñanza del presente para las generaciones del futuro';
 
 const reglasHoja = (p) => `
@@ -144,19 +148,10 @@ export function tituloBoleta(alumno, ciclo) {
   return `${alumno} - ${ciclo}`;
 }
 
-export function documentoBoleta({ institucion, plantel, ciclo, alumno, genero, cuatrimestre, filas, promedio, observaciones, logoIzquierdo, logoDerecho, hoja = false }) {
+function cuerpoBoleta({ institucion, plantel, ciclo, alumno, genero, cuatrimestre, filas, promedio, observaciones, logoIzquierdo, logoDerecho }, conLema = true) {
   const renglones = filas.map((f) => `<tr><td>${escapar(f.materia)}</td><td${f.reprobada ? ' class="reprobada"' : ''}>${escapar(f.calificacion)}</td></tr>`).join('');
   const obs = (observaciones || '').trim();
-  return `<!DOCTYPE html>
-<html lang="es"${hoja ? ' class="hoja"' : ''}>
-<head>
-<meta charset="UTF-8" />
-<title>${escapar(tituloBoleta(alumno, ciclo))}</title>
-<style>${ESTILOS}</style>
-</head>
-<body>
-<div class="container">
-<div id="boleta">
+  return `<div id="boleta">
   <div class="header header-logos">
     <img src="${escapar(logoIzquierdo)}" alt="Logo ICOM" />
     <div class="header-texto">
@@ -182,9 +177,63 @@ export function documentoBoleta({ institucion, plantel, ciclo, alumno, genero, c
     <div class="col"><div class="linea-firma"></div><div class="etiqueta">Firma de conformidad</div><div class="sub">${escapar(alumno)}</div></div>
     <div class="col"><div class="linea-firma"></div><div class="etiqueta">Sello de la Institución</div><div class="sub">${escapar(institucion)}</div></div>
   </div>
-  <div class="lema">${escapar(LEMA)}</div>
-</div>
-</div>
+  ${conLema ? `<div class="lema">${escapar(LEMA)}</div>` : ''}
+</div>`;
+}
+
+function envolver(titulo, cuerpo, hoja) {
+  return `<!DOCTYPE html>
+<html lang="es"${hoja ? ' class="hoja"' : ''}>
+<head>
+<meta charset="UTF-8" />
+<title>${escapar(titulo)}</title>
+<style>${ESTILOS}</style>
+</head>
+<body>
+${cuerpo}
 </body>
 </html>`;
+}
+
+export function documentoBoleta({ hoja = false, ...datos }) {
+  return envolver(tituloBoleta(datos.alumno, datos.ciclo), `<div class="container">\n${cuerpoBoleta(datos)}\n</div>`, hoja);
+}
+
+export function documentoBoletas(lista, titulo) {
+  const cuerpo = lista
+    .map((datos, i) => `<div class="container"${i < lista.length - 1 ? ' style="break-after: page;"' : ''}>\n${cuerpoBoleta(datos, i === 0)}\n</div>`)
+    .join('\n');
+  return envolver(titulo, cuerpo, false);
+}
+
+
+export function datosBoleta({ alumno, cicloId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, logoIzquierdo, logoDerecho }) {
+  return {
+    institucion: PLANTEL?.institucion ?? '',
+    plantel: PLANTEL?.nombre ?? '',
+    ciclo: cicloId,
+    alumno: nombreCompleto(alumno),
+    genero: alumno.genero,
+    cuatrimestre: CUATRIMESTRES[(alumno.cuatrimestre ?? 1) - 1],
+    filas: filasDeBoleta(materiasInscritas(MATERIAS, INSCRIPCIONES, cicloId, alumno), evaluacion.calificaciones, acreditadasFuera(KARDEX.find((k) => k.estudianteId === alumno.id), cicloId))
+      .map((f) => ({ ...f, reprobada: f.calificacion === CALIFICACION_MINIMA })),
+    promedio: evaluacion.promedio,
+    observaciones: evaluacion.observaciones,
+    logoIzquierdo,
+    logoDerecho,
+  };
+}
+
+export function boletasPendientes(estudiantes, evaluaciones, materias, inscripciones, cicloId) {
+  return estudiantes.filter((e) => e.activo !== false
+    && materiasInscritas(materias, inscripciones, cicloId, e).length > 0
+    && !evaluacionDe(evaluaciones, e.id, cicloId)).length;
+}
+
+export function boletasDelCiclo(estudiantes, evaluaciones, cicloId) {
+  return estudiantes
+    .filter((e) => e.activo !== false)
+    .map((alumno) => ({ alumno, evaluacion: evaluacionDe(evaluaciones, alumno.id, cicloId) }))
+    .filter((b) => b.evaluacion)
+    .sort((a, b) => nombreCompleto(a.alumno).localeCompare(nombreCompleto(b.alumno), 'es'));
 }

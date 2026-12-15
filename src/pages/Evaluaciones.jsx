@@ -11,13 +11,17 @@ import RolesSesion from '../components/widgets/RolesSesion.jsx';
 import ListaEstudiantesSidebar from '../components/widgets/ListaEstudiantesSidebar.jsx';
 import FormularioEvaluacion from '../components/widgets/FormularioEvaluacion.jsx';
 import VistaPreviaBoleta from '../components/widgets/VistaPreviaBoleta.jsx';
+import ImprimirBoletasCiclo from '../components/widgets/ImprimirBoletasCiclo.jsx';
 import { useRegistros } from '../context/RegistrosContext.jsx';
 import { useAuth } from '../context/AuthContext.jsx';
+import { esSoloSecretario, veBoletas } from '../utils/permisos.js';
 import { useUI, ANCHO_SIDEBAR1, ANCHO_SIDEBAR2, ANCHO_SIDEBAR3, ALTO_TOPBAR, ALTO_CINTA } from '../context/UIContext.jsx';
 
 export default function Evaluaciones() {
   const { izquierdaSidebar1, sidebar5Abierto, cerrarSidebar5, sidebar5Ancho, registroSeleccionadoId } = useUI();
-  const { puede } = useAuth();
+  const { puede, rolesSesion, rolActivo } = useAuth();
+  const imprimeBoletas = veBoletas(rolesSesion.filter(rolActivo));
+  const secretaria = esSoloSecretario(rolesSesion.filter(rolActivo));
   const puedeEditar = puede('evaluaciones', 'propio');
   const { PLANTEL, cicloActivoId } = useRegistros();
   const izquierdaSidebar2 = izquierdaSidebar1 + ANCHO_SIDEBAR1;
@@ -30,7 +34,7 @@ export default function Evaluaciones() {
     <>
       <Topbar />
       <CintaCiclos />
-      <Sidebar1 izquierda={izquierdaSidebar1} arriba={arriba} titulo={PLANTEL?.nombre ?? 'SIGESED'} subtitulo={PLANTEL?.institucion || 'Sistema Integral de Gestión Educativa'}>
+      <Sidebar1 izquierda={izquierdaSidebar1} arriba={arriba} titulo={PLANTEL?.nombre ?? 'SIGESED'} subtitulo={PLANTEL?.institucion || 'Sistema Integral de Gestión Educativa'} pie={imprimeBoletas ? <ImprimirBoletasCiclo exigirCompletas={secretaria} /> : null}>
         <MenuPrincipal />
       </Sidebar1>
       <Sidebar2
@@ -40,7 +44,7 @@ export default function Evaluaciones() {
         badge="Evaluaciones"
         subtitulo={cicloActivoId ? `Ciclo escolar ${cicloActivoId}` : 'Sin ciclo escolar'}
       >
-        <ListaEstudiantesSidebar soloDelDocente={!puede('evaluaciones', 'editar')} />
+        <ListaEstudiantesSidebar soloDelDocente={puede('evaluaciones', 'propio') && !puede('evaluaciones', 'editar')} separarActas soloTerminadas={secretaria} />
       </Sidebar2>
       <Sidebar3 abierto={capturaAbierta} izquierda={izquierdaSidebar3} arriba={arriba} mostrarCerrar={false} badge="Captura de calificaciones">
         <FormularioEvaluacion />

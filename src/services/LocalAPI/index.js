@@ -69,8 +69,8 @@ export async function cerrarSesion() {
   return { cerrada: true };
 }
 
-const ROLES_RESPALDO = [ROL_ADMINISTRADOR_TI, 'coordinador-educativo'];
-const SOLO_RESPALDO = 'Solo el Administrador TI y el Coordinador educativo pueden manejar respaldos.';
+const ROLES_RESPALDO = [ROL_ADMINISTRADOR_TI];
+const SOLO_RESPALDO = 'Solo el Administrador TI puede manejar respaldos.';
 
 export async function exportarRespaldo() {
   exigirRol(ROLES_RESPALDO, SOLO_RESPALDO);
