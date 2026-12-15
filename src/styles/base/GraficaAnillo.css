@@ -1,0 +1,16 @@
+.base-grafica-anillo {
+  position: relative;
+  flex-shrink: 0;
+}
+.base-grafica-anillo svg {
+  display: block;
+}
+.base-grafica-anillo-centro {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  text-align: center;
+  line-height: 1.1;
+}

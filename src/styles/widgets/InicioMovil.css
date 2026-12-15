@@ -15,15 +15,54 @@
 }
 .widget-inicio-movil-ciclo {
   display: flex;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 6px;
+  padding: 10px 12px;
+  border: 1px solid #e5e7eb;
+  border-radius: 10px;
+  background: #fff;
+  color: #374151;
+}
+.widget-inicio-movil-ciclo-fila {
+  display: flex;
   align-items: center;
   gap: 8px;
-  font-size: 13.5px;
-  color: #555;
+}
+.widget-inicio-movil-ciclo-id {
+  font-size: 14px;
+  font-weight: 700;
+  color: #1f2937;
+}
+.widget-inicio-movil-ciclo-estado {
+  padding: 1px 8px;
+  border-radius: 999px;
+  border: 1px solid #bfdbfe;
+  background: #eff6ff;
+  color: #1d4ed8;
+  font-size: 11px;
+  font-weight: 600;
 }
 .widget-inicio-movil-semana {
-  font-weight: 600;
-  color: #0078d4;
+  margin-left: auto;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+.widget-inicio-movil-ciclo-semanas {
+  display: flex;
+  gap: 3px;
+}
+.widget-inicio-movil-ciclo-tramo {
+  flex: 1;
+  height: 4px;
+  border-radius: 2px;
+  background: #e5e7eb;
+}
+.widget-inicio-movil-ciclo-pasada {
+  background: #93c5fd;
+}
+.widget-inicio-movil-ciclo-actual {
+  background: #1d4ed8;
 }
 .widget-inicio-movil-instalar {
   display: flex;
@@ -108,4 +147,55 @@
 }
 .widget-inicio-movil-acceso-escritorio .widget-inicio-movil-acceso-titulo {
   color: #555;
+}
+
+.widget-inicio-movil-rendimiento {
+  padding: 14px 16px;
+  background: #fff;
+  border: 1px solid #e5e7eb;
+  border-radius: 12px;
+}
+
+.widget-inicio-movil-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+.widget-inicio-movil-matricula {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  padding: 6px 12px;
+  border: 1px solid #d1d5db;
+  border-radius: 10px;
+  background: #fff;
+  font-size: 15px;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+  color: #1f2937;
+}
+.widget-inicio-movil-matricula small {
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #6b7280;
+}
+
+.widget-inicio-movil-uniforme {
+  padding: 1px 8px;
+  border-radius: 999px;
+  font-size: 11px;
+  font-weight: 600;
+}
+.widget-inicio-movil-uniforme-formal {
+  border: 1px solid #d1d5db;
+  background: #f3f4f6;
+  color: #1f2937;
+}
+.widget-inicio-movil-uniforme-casual {
+  border: 1px solid #a7f3d0;
+  background: #ecfdf5;
+  color: #047857;
 }

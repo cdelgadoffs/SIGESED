@@ -23,7 +23,7 @@ const AFECTAN_CICLOS = ['grupos', 'personal'];
 const CLAVES = Object.keys(RECURSOS);
 const VACIOS = { catalogos: {}, plantel: null, grupos: [], personal: [], estudiantes: [], ciclos: [], evaluaciones: [], reportes: [], inscripciones: [], calificacionesKardex: [], kardex: [], cursos: [], menciones: [] };
 
-const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], programacion: [], sugeridas: [], bitacora: null };
+const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], programacion: [], sugeridas: [], rendimiento: null, bitacora: null };
 
 const RegistrosContext = createContext(null);
 
@@ -143,7 +143,9 @@ export function RegistrosProvider({ children }) {
   }
 
   async function concluirCiclo(id) {
-    return actualizarCiclo(id, (version) => api.concluirCiclo(id, version));
+    const ciclo = await actualizarCiclo(id, (version) => api.concluirCiclo(id, version));
+    recargar('estudiantes');
+    return ciclo;
   }
 
   async function iniciarCiclo(id) {

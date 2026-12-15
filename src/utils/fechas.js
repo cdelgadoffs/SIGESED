@@ -57,3 +57,7 @@ export function diasDeSemana(semana, asuetos, hoy) {
     return { fecha: iso, dia: fecha.getUTCDate(), diaSemana: fecha.getUTCDay(), asueto: asuetos.includes(iso), hoy: iso === hoy };
   });
 }
+
+export function uniformeDeSemana(numero) {
+  return numero % 2 === 1 ? { id: 'formal', texto: 'Uniforme formal' } : { id: 'casual', texto: 'Uniforme casual' };
+}

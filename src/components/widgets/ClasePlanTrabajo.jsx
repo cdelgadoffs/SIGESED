@@ -267,7 +267,7 @@ export default function ClasePlanTrabajo() {
                         type="button"
                         title={`Semana ${s.numero}: ${fechaCorta(s.inicio)} al ${fechaCorta(s.fin)}`}
                         className={plazo?.semana === s.numero ? 'widget-clase-plan-programacion-actual' : undefined}
-                        disabled={plazo?.semana === s.numero || (!esTI && (yaAbrio || hoy >= s.inicio))}
+                        disabled={plazo?.semana === s.numero || s.numero < (criterioProgramando.semanaInicio ?? 1) || (!esTI && (yaAbrio || hoy >= s.inicio))}
                         onClick={() => moverCasilla(criterioProgramando.nombre, numero, s.numero)}
                       >
                         {s.numero}

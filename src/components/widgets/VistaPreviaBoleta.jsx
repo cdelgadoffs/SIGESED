@@ -2,8 +2,10 @@ import { useEffect, useRef, useState } from 'react';
 import BotonS from '../base/BotonS.jsx';
 import IndicadorSync from '../base/IndicadorSync.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
+import { veBoletas } from '../../utils/permisos.js';
 import { useUI } from '../../context/UIContext.jsx';
-import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado } from '../../utils/registros.js';
+import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado, CUATRIMESTRES } from '../../utils/registros.js';
 import { acreditadasFuera } from '../../utils/kardex.js';
 import { CALIFICACION_MINIMA, evaluacionDe, filasDeBoleta, materiasInscritas } from '../../utils/evaluaciones.js';
 import { ALTO_HOJA, ANCHO_HOJA, documentoBoleta } from '../../utils/boleta.js';
@@ -15,7 +17,7 @@ import '../../styles/widgets/VistaPreviaBoleta.css';
 
 const ESPACIO_LEMA = 90;
 
-export default function VistaPreviaBoleta() {
+function Boleta() {
   const { ESTUDIANTES, GRUPOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, PLANTEL, cicloActivoId } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, filtroEstado } = useUI();
   const iframeRef = useRef(null);
@@ -46,6 +48,7 @@ export default function VistaPreviaBoleta() {
     ciclo: cicloActivoId,
     alumno: nombreCompleto(alumno),
     genero: alumno.genero,
+    cuatrimestre: CUATRIMESTRES[(alumno.cuatrimestre ?? 1) - 1],
     filas: filasDeBoleta(materiasInscritas(MATERIAS, INSCRIPCIONES, cicloActivoId, alumno), evaluacion.calificaciones, acreditadasFuera(KARDEX.find((k) => k.estudianteId === alumno.id), cicloActivoId))
       .map((f) => ({ ...f, reprobada: f.calificacion === CALIFICACION_MINIMA })),
     promedio: evaluacion.promedio,
@@ -94,4 +97,12 @@ export default function VistaPreviaBoleta() {
       </div>
     </div>
   );
+}
+
+export default function VistaPreviaBoleta() {
+  const { rolesSesion, rolActivo } = useAuth();
+  if (!veBoletas(rolesSesion.filter(rolActivo))) {
+    return <p className="widget-vista-previa-boleta-mensaje">La boleta solo la consultan Coordinación, Administración escolar y Secretaría.</p>;
+  }
+  return <Boleta />;
 }

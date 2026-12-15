@@ -8,14 +8,14 @@ import MarcoFormulario from './MarcoFormulario.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { useFormularioRegistro } from '../../hooks/useFormularioRegistro.js';
-import { estiloGenero, nombreDeCatalogo, opcionesDeCatalogo } from '../../utils/registros.js';
+import { estiloGenero, nombreDeCatalogo, opcionesDeCatalogo, CUATRIMESTRES } from '../../utils/registros.js';
 import { capitalizarPalabras } from '../../utils/texto.js';
 import { DOMINIO_CORREO, correoCompleto, esTelefono, esUsuarioGmail, usuarioDeCorreo, MENSAJES_FORMATO } from '../../utils/validaciones.js';
 import '../../styles/widgets/FormularioEstudiante.css';
 
 const VACIO = {
   nombre: '', primerApellido: '', segundoApellido: '', telefono: '', correo: '', genero: '',
-  grupo: '', tiempo: '',
+  grupo: '', tiempo: '', cuatrimestre: '1',
 };
 
 export default function FormularioEstudiante() {
@@ -66,7 +66,7 @@ export default function FormularioEstudiante() {
   async function confirmar() {
     setOcupado(true);
     setFallo(null);
-    const datos = { ...form, genero: generoActual.id, correo: correoCompleto(form.correo) };
+    const datos = { ...form, genero: generoActual.id, correo: correoCompleto(form.correo), cuatrimestre: Number(form.cuatrimestre) || 1 };
     try {
       if (registro) {
         await editarEstudiante(registro.id, datos);
@@ -167,6 +167,9 @@ export default function FormularioEstudiante() {
         {selector('grupo', GRUPOS.map((g) => ({ id: g.id, nombre: g.nombre })))}
       </CampoFormulario>
       <CampoFormulario etiqueta="Tiempo" requerido medio>{selector('tiempo', TIEMPOS)}</CampoFormulario>
+      <CampoFormulario etiqueta="Cuatrimestre" medio>
+        {selector('cuatrimestre', CUATRIMESTRES.map((nombre, i) => ({ id: String(i + 1), nombre })))}
+      </CampoFormulario>
       <CampoFormulario etiqueta="Programa educativo" medio>
         <CampoTexto value={nombreDeCatalogo(PROGRAMAS_EDUCATIVOS, grupoElegido?.programaEducativo)} placeholder="Según el grupo" disabled />
       </CampoFormulario>

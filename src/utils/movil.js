@@ -19,7 +19,7 @@ export const SECCIONES_ESTUDIANTE = [
   { id: 'horarios', etiqueta: 'Clases', icono: 'ri-time-line', detalle: 'Tus clases de hoy y de la semana' },
   { id: 'planTrabajo', etiqueta: 'Avance', icono: 'ri-task-line', detalle: 'Lo que llevas entregado en cada materia' },
   { id: 'asistencia', etiqueta: 'Asistencia', icono: 'ri-calendar-check-line', detalle: 'Tu asistencia por clase' },
-  { id: 'kardex', etiqueta: 'Calificaciones', icono: 'ri-medal-line', detalle: 'Tus calificaciones del ciclo' },
+  { id: 'kardex', etiqueta: 'Boletas', icono: 'ri-medal-line', detalle: 'Tus boletas de calificaciones' },
 ];
 
 export function avisoEspacio(espacio, carga) {
