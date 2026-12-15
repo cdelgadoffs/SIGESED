@@ -1,23 +1,76 @@
+import { useState } from 'react';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { DIAS_SEMANA, hoyLocal } from '../../utils/fechas.js';
 import { useAhora } from '../../hooks/useAhora.js';
 import { COLORES_DIA } from '../../utils/horarioEscolar.js';
 import { avisoEspacio } from '../../utils/movil.js';
-import { sesionesDeClase, ventanaAsistencia } from '../../utils/asistencia.js';
+import { ventanaAsistencia, inicioDeBloque, TEXTO_SESION, TEXTO_CONFIRMACION } from '../../utils/asistencia.js';
 import '../../styles/widgets/EspacioEstudiante.css';
 
 function Sesiones({ lista = [] }) {
   if (lista.length === 0) return null;
+  const faltas = lista.filter((x) => x.estado === 'falta' || x.estado === 'denegada').length;
   return (
     <div className="widget-espacio-estudiante-sesiones" title="Asistencia por sesión">
-      {lista.map((s) => (
-        <span
-          key={s.fecha}
-          className={'widget-espacio-estudiante-sesion' + (s.pasada ? ' widget-espacio-estudiante-sesion-pasada' : '') + (s.hoy ? ' widget-espacio-estudiante-sesion-hoy' : '')}
-          title={s.fecha}
-        />
+      {lista.map((x) => (
+        <span key={x.fecha} className={`widget-espacio-estudiante-sesion widget-espacio-estudiante-sesion-${x.estado}`} title={`${x.fecha} · ${TEXTO_SESION[x.estado] ?? ''}`} />
       ))}
-      <span className="widget-espacio-estudiante-sesiones-faltas">0 faltas</span>
+      <span className="widget-espacio-estudiante-sesiones-faltas">{`${faltas} ${faltas === 1 ? 'falta' : 'faltas'}`}</span>
+    </div>
+  );
+}
+
+function Registro({ espacio, bloques, actual, ahora, hayClases }) {
+  const { registrarIngreso, solicitarAsistencia } = useRegistros();
+  const [error, setError] = useState('');
+  const [enviando, setEnviando] = useState(false);
+  const { protocoloIngreso, ingresoHoy } = espacio.asistencia ?? { protocoloIngreso: false, ingresoHoy: null };
+  const hoy = ahora.getDay();
+  const deHoy = bloques.filter((b) => b.dia === hoy).sort((a, b) => a.inicio.localeCompare(b.inicio));
+
+  async function ejecutar(accion) {
+    setError('');
+    setEnviando(true);
+    try { await accion(); } catch (e) { setError(e?.mensaje ?? 'No se pudo registrar.'); } finally { setEnviando(false); }
+  }
+
+  let titulo = 'Registrar asistencia';
+  let detalle = 'Se activa al iniciar cada clase: 15 minutos de tolerancia y hasta 30 con retardo.';
+  let boton = null;
+  let estado = null;
+  if (!hayClases || deHoy.length === 0) {
+    detalle = 'Hoy no tienes clases.';
+  } else if (protocoloIngreso && !ingresoHoy) {
+    titulo = 'Registrar ingreso al plantel';
+    const ventana = ventanaAsistencia(deHoy[0].inicio, ahora);
+    detalle = ventana
+      ? `Tu primera clase empieza a las ${deHoy[0].inicio}. ${ventana.texto}${ventana.restan !== undefined ? ` · quedan ${ventana.restan} min` : ''}`
+      : `Se abre a las ${deHoy[0].inicio}, con tu primera clase.`;
+    boton = { texto: 'Registrar ingreso', activo: !!ventana && ventana.tipo !== 'cerrado', accion: () => registrarIngreso() };
+    if (ventana?.tipo === 'cerrado') estado = 'Sin ingreso registrado: hoy no se te puede pasar lista. Acude a Coordinación.';
+  } else if (actual) {
+    const clase = espacio.clases.find((c) => c.materia === actual.id);
+    const ventana = ventanaAsistencia(inicioDeBloque(deHoy.filter((b) => b.id === actual.id), actual), ahora);
+    detalle = `${actual.materia} · ${ventana?.texto ?? ''}${ventana?.restan !== undefined ? ` · quedan ${ventana.restan} min` : ''}`;
+    if (clase?.solicitudHoy) estado = TEXTO_CONFIRMACION[clase.solicitudHoy.confirmacion];
+    else boton = { texto: 'Registrar asistencia', activo: !!ventana && ventana.tipo !== 'cerrado', accion: () => solicitarAsistencia(actual.id) };
+  } else {
+    detalle = 'No hay una clase en curso.';
+  }
+
+  return (
+    <div className="widget-espacio-estudiante-tarjeta widget-espacio-estudiante-asistencia">
+      <span className="widget-espacio-estudiante-titulo"><i className="ri-qr-scan-2-line" aria-hidden="true" /> {titulo}</span>
+      <span className="widget-espacio-estudiante-detalle">{detalle}</span>
+      {protocoloIngreso && ingresoHoy && <span className="widget-espacio-estudiante-nota">{`Ingreso de hoy: ${ingresoHoy.estatus === 'retardo' ? 'con retardo' : 'a tiempo'}`}</span>}
+      {estado && <strong className="widget-espacio-estudiante-asistencia-estado">{estado}</strong>}
+      {boton && (
+        <button type="button" className="widget-espacio-estudiante-asistencia-boton" disabled={!boton.activo || enviando} onClick={() => ejecutar(boton.accion)}>
+          {enviando ? 'Registrando…' : boton.texto}
+        </button>
+      )}
+      {error && <span className="widget-espacio-estudiante-asistencia-error">{error}</span>}
+      <span className="widget-espacio-estudiante-nota">El docente corrobora cada registro.</span>
     </div>
   );
 }
@@ -28,8 +81,7 @@ export default function ClasesEstudiante() {
   const aviso = avisoEspacio(MI_ESPACIO, CARGA_MI_ESPACIO);
   if (aviso) return <p className="widget-espacio-estudiante-aviso">{aviso}</p>;
   const nombreMateria = (id) => MATERIAS.find((m) => m.id === id)?.nombre ?? id;
-  const hoyIso = hoyLocal();
-  const sesiones = Object.fromEntries(MI_ESPACIO.clases.map((c) => [c.materia, sesionesDeClase(c.horario, MI_ESPACIO.ciclo, hoyIso)]));
+  const sesiones = Object.fromEntries(MI_ESPACIO.clases.map((c) => [c.materia, c.sesiones ?? []]));
   const bloques = MI_ESPACIO.clases.flatMap((c) => c.horario.map((h) => ({ ...h, id: c.materia, materia: nombreMateria(c.materia), docente: c.docente })));
   const sinHorario = MI_ESPACIO.clases.filter((c) => c.horario.length === 0);
   const hoy = ahora.getDay();
@@ -37,11 +89,6 @@ export default function ClasesEstudiante() {
   const hayClases = MI_ESPACIO.ciclo.estado === 'en-curso' && !(MI_ESPACIO.ciclo.asuetos ?? []).includes(hoyLocal());
   const enCurso = (b) => hayClases && b.dia === hoy && hora >= b.inicio && hora < b.fin;
   const actual = bloques.find(enCurso);
-  let inicioActual = actual?.inicio;
-  while (actual && bloques.some((x) => x.id === actual.id && x.dia === hoy && x.fin === inicioActual)) {
-    inicioActual = bloques.find((x) => x.id === actual.id && x.dia === hoy && x.fin === inicioActual).inicio;
-  }
-  const ventana = actual ? ventanaAsistencia(inicioActual, ahora) : null;
   const dias = [...new Set(bloques.map((b) => b.dia))].sort((a, b) => ((a - hoy + 7) % 7) - ((b - hoy + 7) % 7));
 
   return (
@@ -64,20 +111,7 @@ export default function ClasesEstudiante() {
           ))}
         </section>
       ))}
-      <div className="widget-espacio-estudiante-tarjeta widget-espacio-estudiante-asistencia">
-        <span className="widget-espacio-estudiante-titulo"><i className="ri-qr-scan-2-line" aria-hidden="true" /> Registrar asistencia</span>
-        {actual ? (
-          <span className="widget-espacio-estudiante-detalle">
-            {`${actual.materia} · `}
-            <strong className={`widget-espacio-estudiante-ventana-${ventana?.tipo}`}>{ventana?.texto}</strong>
-            {ventana?.restan !== undefined && ` · quedan ${ventana.restan} min`}
-          </span>
-        ) : (
-          <span className="widget-espacio-estudiante-detalle">Se activa al iniciar cada clase: 15 minutos de tolerancia y hasta 30 con retardo.</span>
-        )}
-        <button type="button" className="widget-espacio-estudiante-asistencia-boton" disabled>Registrar asistencia</button>
-        <span className="widget-espacio-estudiante-nota">Disponible cuando se active Asistencia general. El docente corrobora cada registro.</span>
-      </div>
+      <Registro espacio={MI_ESPACIO} bloques={bloques} actual={actual} ahora={ahora} hayClases={hayClases} />
       {sinHorario.length > 0 && (
         <section className="widget-espacio-estudiante-seccion">
           <span className="widget-espacio-estudiante-dia">Sin horario fijo</span>

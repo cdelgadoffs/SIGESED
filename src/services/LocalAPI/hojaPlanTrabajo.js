@@ -43,3 +43,9 @@ export async function escribirPestana(nombre, columnas, objetos) {
     filas: objetos.map((o) => columnas.map((c) => (o[c] === null || o[c] === undefined ? '' : o[c]))),
   });
 }
+
+export const COLUMNAS_ASISTENCIA = ['tipo', 'fecha', 'estudianteId', 'matricula', 'alumno', 'grupoId', 'materia', 'docenteId', 'estatus', 'confirmacion', 'solicitadoEn', 'confirmadoPor', 'confirmadoEn', 'manual', 'motivo'];
+
+export function pestanaAsistencia(cicloId) {
+  return `Asistencia ${cicloId}`;
+}

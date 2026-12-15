@@ -2,6 +2,7 @@ import { useState } from 'react';
 import Modal from '../base/Modal.jsx';
 import BotonS from '../base/BotonS.jsx';
 import ListaExpandible from '../base/ListaExpandible.jsx';
+import AsistenciaClase from './AsistenciaClase.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
@@ -162,6 +163,8 @@ export default function ClasePlanTrabajo() {
               );
             })}
           </div>
+
+          {ciclo?.estado === 'en-curso' && <AsistenciaClase clase={clase} alumnos={alumnos} puedeConfirmar={editable || coordina} />}
 
           <div className="widget-clase-plan-avance-cabecera">
             <p className="widget-clase-plan-titulo">Avance por alumno</p>

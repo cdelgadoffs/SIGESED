@@ -23,7 +23,7 @@ const AFECTAN_CICLOS = ['grupos', 'personal'];
 const CLAVES = Object.keys(RECURSOS);
 const VACIOS = { catalogos: {}, plantel: null, grupos: [], personal: [], estudiantes: [], ciclos: [], evaluaciones: [], reportes: [], inscripciones: [], calificacionesKardex: [], kardex: [], cursos: [], menciones: [] };
 
-const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], programacion: [], sugeridas: [], rendimiento: null, bitacora: null };
+const PLAN_VACIO = { cicloId: null, criterios: [], clases: [], registros: [], sinTarea: [], programacion: [], sugeridas: [], rendimiento: null, bitacora: null, asistencia: [], protocoloIngreso: true };
 
 const RegistrosContext = createContext(null);
 
@@ -46,6 +46,7 @@ export function RegistrosProvider({ children }) {
   const { cuentaActiva, rolesSesion } = useAuth();
   const sesionEstudiante = esEstudiante(rolesSesion);
   const [miEspacio, setMiEspacio] = useState(null);
+  const [reglasAsistencia, setReglasAsistencia] = useState(null);
   const [cargaMiEspacio, setCargaMiEspacio] = useState({ cargando: false, error: null });
   const [plan, setPlan] = useState(PLAN_VACIO);
   const [cargaPlan, setCargaPlan] = useState({ cargando: false, error: null });
@@ -313,6 +314,20 @@ export function RegistrosProvider({ children }) {
     return () => { cancelado = true; };
   }, [cuentaActiva?.usuario, sesionEstudiante]);
 
+  useEffect(() => {
+    if (!cuentaActiva) {
+      setReglasAsistencia(null);
+      return;
+    }
+    api.obtenerReglasAsistencia().then(setReglasAsistencia).catch(() => setReglasAsistencia(null));
+  }, [cuentaActiva?.usuario]);
+
+  async function operarEspacio(operacion) {
+    const resultado = await operacion();
+    setMiEspacio(await api.miEspacioEstudiante());
+    return resultado;
+  }
+
   const value = {
     MI_ESPACIO: miEspacio,
     CARGA_MI_ESPACIO: cargaMiEspacio,
@@ -326,6 +341,17 @@ export function RegistrosProvider({ children }) {
     marcarSinTarea: (datos) => operarPlan((cicloId) => api.marcarSinTarea(cicloId, datos)),
     programarCasilla: (datos) => operarPlan((cicloId) => api.programarCasilla(cicloId, datos)),
     programarDiaEntrega: (datos) => operarPlan((cicloId) => api.programarDiaEntrega(cicloId, datos)),
+    REGLAS_ASISTENCIA: reglasAsistencia,
+    registrarIngreso: () => operarEspacio(() => api.registrarIngreso()),
+    solicitarAsistencia: (materia) => operarEspacio(() => api.solicitarAsistencia(materia)),
+    confirmarAsistencias: (datos) => operarPlan((cicloId) => api.confirmarAsistencias(cicloId, datos)),
+    registrarIngresoManual: (estudianteId, motivo) => operarPlan((cicloId) => api.registrarIngresoManual(cicloId, estudianteId, motivo)),
+    cambiarProtocoloAsistencia: async (activo) => {
+      const reglas = await api.cambiarProtocoloAsistencia(activo);
+      setReglasAsistencia(reglas);
+      await recargarPlan();
+      return reglas;
+    },
     GENEROS: catalogos.generos || [],
     ROLES: catalogos.roles || [],
     MENCIONES: datos.menciones,

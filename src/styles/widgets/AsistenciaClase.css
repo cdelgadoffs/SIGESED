@@ -1,0 +1,78 @@
+.widget-asistencia-clase {
+  margin: 14px 0;
+  padding: 12px 14px;
+  background: #fff;
+  border: 1px solid #dfe3e8;
+  border-radius: 10px;
+  box-shadow: 0 1px 2px rgba(16, 24, 40, 0.05), 0 2px 8px rgba(16, 24, 40, 0.06);
+}
+.widget-asistencia-clase-cabecera {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.widget-asistencia-clase-titulo {
+  margin: 0;
+  font-size: 13px;
+  font-weight: 700;
+  color: #1f2937;
+}
+.widget-asistencia-clase-error {
+  margin: 4px 0;
+  font-size: 12px;
+  color: #b91c1c;
+}
+.widget-asistencia-clase-lista {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.widget-asistencia-clase-fila {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 0;
+  border-top: 1px solid #f0f2f5;
+  font-size: 12.5px;
+}
+.widget-asistencia-clase-fila:first-child {
+  border-top: none;
+}
+.widget-asistencia-clase-punto {
+  flex-shrink: 0;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1.5px solid #cbd5e1;
+  box-sizing: border-box;
+}
+.widget-asistencia-clase-asistencia { background: #16a34a; border-color: #16a34a; }
+.widget-asistencia-clase-retardo { background: #f59e0b; border-color: #f59e0b; }
+.widget-asistencia-clase-denegada { background: #dc2626; border-color: #dc2626; }
+.widget-asistencia-clase-pendiente { border-color: #2563eb; border-style: dashed; }
+.widget-asistencia-clase-nombre {
+  flex: 1;
+  min-width: 0;
+  color: #1f2937;
+}
+.widget-asistencia-clase-detalle {
+  color: #6b7280;
+  font-size: 11.5px;
+}
+.widget-asistencia-clase-acciones {
+  display: flex;
+  gap: 4px;
+}
+.widget-asistencia-clase-acciones button {
+  width: 26px;
+  height: 26px;
+  border: 1px solid #d0d5dd;
+  border-radius: 6px;
+  background: #fff;
+  cursor: pointer;
+  font-size: 15px;
+}
+.widget-asistencia-clase-acciones button:first-child { color: #15803d; }
+.widget-asistencia-clase-acciones button:last-child { color: #b91c1c; }
