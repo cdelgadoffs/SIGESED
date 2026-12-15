@@ -11,7 +11,7 @@ export const ESTATUS_ENTREGADA = 'entregada';
 export const ESTATUS_JUSTIFICADA = 'justificada';
 export const ESTATUS_SIN_ENTREGA = 'sin-entrega';
 
-const TONO_ESTATUS = { entregada: 'verde', justificada: 'naranja', 'sin-entrega': 'rojo' };
+const TONO_ESTATUS = { entregada: 'verde', justificada: 'naranja', 'sin-entrega': 'rojo', reprogramar: 'naranja' };
 
 export function tonoEstatus(id) {
   return TONO_ESTATUS[id] ?? 'gris';
@@ -124,7 +124,8 @@ export function estadoPlazo(plazo, hoy) {
 }
 
 export function estatusPermitidos(catalogo, criterio) {
-  return catalogo.filter((e) => e.id !== ESTATUS_JUSTIFICADA || criterio.justificable).map((e) => e.id);
+  const examen = criterio.tipo === TIPO_EXAMEN;
+  return catalogo.filter((e) => (e.id !== ESTATUS_JUSTIFICADA || criterio.justificable) && (!e.soloExamen || examen)).map((e) => e.id);
 }
 
 export function estadosDeAlumno(criterio, registros, sinTarea, estudianteId, plazoDeCasilla, hoy) {
@@ -155,3 +156,37 @@ export const NIVELES_RENDIMIENTO = {
   regular: { texto: 'Regular', color: '#d97706' },
   malo: { texto: 'Malo', color: '#dc2626' },
 };
+
+export const ESTATUS_REPROGRAMAR = 'reprogramar';
+export const SEMANA_CIERRE = 8;
+
+export function semanaDeCierre(ciclo) {
+  return (ciclo?.semanas ?? []).find((s) => s.numero === SEMANA_CIERRE) ?? null;
+}
+
+export function examenDeClase(plan, clase) {
+  const registros = plan.registros.filter((r) => r.grupoId === clase.grupoId && r.materia === clase.materia && r.docenteId === clase.docenteId && r.criterio === CRITERIO_EXAMEN);
+  const con = new Set(registros.map((r) => r.estudianteId));
+  return {
+    completo: clase.alumnos.length > 0 && clase.alumnos.every((id) => con.has(id)),
+    reprogramados: new Set(registros.filter((r) => r.estatus === ESTATUS_REPROGRAMAR).map((r) => r.estudianteId)),
+  };
+}
+
+export function actaDisponibleParaDocente(plan, docenteId) {
+  return plan.clases.some((c) => c.docenteId === docenteId && examenDeClase(plan, c).completo);
+}
+
+export function nivelDeRendimiento(porcentaje) {
+  if (porcentaje >= 90) return 'excelente';
+  if (porcentaje >= 80) return 'bueno';
+  if (porcentaje >= 70) return 'regular';
+  return 'malo';
+}
+
+export function promedioAcumulado(sugeridas) {
+  const conRegistros = sugeridas.filter((s) => s.sugerida !== null && s.sugerida !== undefined);
+  if (conRegistros.length === 0) return null;
+  const total = conRegistros.reduce((suma, s) => suma + (s.acumulado ?? 0), 0);
+  return Math.round((total / conRegistros.length) * 100) / 100;
+}

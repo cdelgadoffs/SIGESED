@@ -5,7 +5,7 @@ import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { nombreCompleto } from '../../utils/registros.js';
-import { textoSugerida } from '../../utils/planTrabajo.js';
+import { ESTATUS_REPROGRAMAR, textoSugerida } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/BitacoraCalificaciones.css';
 
 const TODOS = 'todos';
@@ -30,6 +30,8 @@ export default function BitacoraCalificaciones() {
     .filter((f) => !soloDiferencias || f.difiere)
     .sort((a, b) => a.docente.localeCompare(b.docente, 'es') || a.grupo.localeCompare(b.grupo, 'es') || a.alumno.localeCompare(b.alumno, 'es'));
 
+  const reprogramados = PLAN_TRABAJO.registros.filter((r) => r.estatus === ESTATUS_REPROGRAMAR);
+
   return (
     <div className="widget-bitacora-calificaciones">
       <div className="widget-bitacora-calificaciones-cabecera">
@@ -37,6 +39,18 @@ export default function BitacoraCalificaciones() {
           <h2>Bitácora de calificaciones</h2>
         </div>
       </div>
+      {reprogramados.length > 0 && (
+        <section className="widget-bitacora-calificaciones-reprogramados">
+          <h3>{`Exámenes por reprogramar (${reprogramados.length})`}</h3>
+          {reprogramados.map((r) => (
+            <div key={`${r.grupoId}:${r.materia}:${r.estudianteId}`} className="widget-bitacora-calificaciones-reprogramado">
+              <strong>{nombreCompleto(ESTUDIANTES.find((e) => e.id === r.estudianteId) ?? {})}</strong>
+              <span>{`${GRUPOS.find((g) => g.id === r.grupoId)?.nombre ?? ''} · ${MATERIAS.find((m) => m.id === r.materia)?.nombre ?? r.materia}`}</span>
+              <span>{persona(r.docenteId)}</span>
+            </div>
+          ))}
+        </section>
+      )}
       <div className="widget-bitacora-calificaciones-filtros">
         <div className="widget-bitacora-calificaciones-docente">
           <ListaExpandible

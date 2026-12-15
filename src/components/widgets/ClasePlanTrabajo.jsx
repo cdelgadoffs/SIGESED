@@ -8,7 +8,7 @@ import { useUI } from '../../context/UIContext.jsx';
 import { nombreCompleto, ordenarPorTexto } from '../../utils/registros.js';
 import { DIAS_SEMANA, fechaCorta, hoyLocal } from '../../utils/fechas.js';
 import { esAdministradorTI, ROL_COORDINADOR, ROL_DOCENTE } from '../../utils/permisos.js';
-import { SUGERIDA_NP, TIPO_EXAMEN, dentroDeSemana, semanaDeExamenes, criteriosEfectivos, formatoPuntos, registrosDeClase, casillasActivas, casillasSinTarea, plazoDe, estadoPlazo, estadosDeAlumno, sugeridaDe, textoSugerida, valorCasilla } from '../../utils/planTrabajo.js';
+import { SUGERIDA_NP, TIPO_EXAMEN, dentroDeSemana, semanaDeExamenes, criteriosEfectivos, formatoPuntos, registrosDeClase, casillasActivas, casillasSinTarea, plazoDe, estadoPlazo, estadosDeAlumno, sugeridaDe, textoSugerida, valorCasilla, examenDeClase, semanaDeCierre } from '../../utils/planTrabajo.js';
 import '../../styles/widgets/ClasePlanTrabajo.css';
 
 const COLORES_CRITERIO = ['#0078d4', '#2e9e5b', '#d97706', '#c2417a', '#0f9bab', '#6b5bd6', '#8a6d3b', '#5b7083'];
@@ -48,7 +48,8 @@ export default function ClasePlanTrabajo() {
   const enCaptura = edicionPlanTrabajo?.tipo === 'captura' && edicionPlanTrabajo.claseId === clase.id ? edicionPlanTrabajo : null;
   const semanaExamenes = semanaDeExamenes(ciclo, SEMANAS_CICLO);
   const esTI = esAdministradorTI(rolesSesion);
-  const tiempoDeExamen = dentroDeSemana(semanaExamenes, hoyLocal());
+  const reprogramados = examenDeClase(PLAN_TRABAJO, clase).reprogramados;
+  const tiempoDeExamen = dentroDeSemana(semanaExamenes, hoyLocal()) || (reprogramados.size > 0 && dentroDeSemana(semanaDeCierre(ciclo), hoyLocal()));
   const criteriosColor = [...normales.map((c, i) => ({ ...c, color: COLORES_CRITERIO[i % COLORES_CRITERIO.length] })), ...criterios.filter((c) => c.tipo === TIPO_EXAMEN).map((c) => ({ ...c, color: COLOR_EXAMEN }))];
   const conSugerida = alumnos.map((e) => ({ e, sugerida: sugeridaDe(PLAN_TRABAJO.sugeridas, e.id, clase.materia) }));
   const alumnosOrdenados = orden === 'sugerida' ? [...conSugerida].sort((a, b) => valorOrden(a.sugerida) - valorOrden(b.sugerida)) : conSugerida;
@@ -111,7 +112,7 @@ export default function ClasePlanTrabajo() {
                         type="button"
                         className={'widget-clase-plan-casilla widget-clase-plan-casilla-examen' + (delExamen.length > 0 ? ' widget-clase-plan-casilla-aplicada' : '') + (activa ? ' widget-clase-plan-casilla-activa' : '')}
                         disabled={!editable || !c.cantidad || !semanaExamenes || (!tiempoDeExamen && !esTI)}
-                        title={tiempoDeExamen || esTI ? 'Capturar los aciertos del examen' : 'Se habilita en la semana de exámenes'}
+                        title={tiempoDeExamen || esTI ? (reprogramados.size > 0 && !dentroDeSemana(semanaExamenes, hoyLocal()) ? `Capturar el examen reprogramado (${reprogramados.size})` : 'Capturar los aciertos del examen') : 'Se habilita en la semana de exámenes'}
                         onClick={() => abrirExamen(c)}
                       >
                         <span className="widget-clase-plan-casilla-numero">{delExamen.length > 0 ? 'Examen capturado' : 'Capturar examen'}</span>
@@ -212,7 +213,7 @@ export default function ClasePlanTrabajo() {
                             </div>
                             {c.tipo === TIPO_EXAMEN ? (
                               <p className="widget-clase-plan-mini-examen">
-                                {estados[0].estado === 'entregada' ? `${estados[0].aciertos ?? 0} de ${c.cantidad} aciertos` : (estados[0].estado === 'pendiente' ? 'Sin capturar' : 'No presentó')}
+                                {estados[0].estado === 'entregada' ? `${estados[0].aciertos ?? 0} de ${c.cantidad} aciertos` : ({ pendiente: 'Sin capturar', reprogramar: 'Reprogramado' }[estados[0].estado] ?? 'No presentó')}
                               </p>
                             ) : (
                               <div className="widget-clase-plan-puntos">

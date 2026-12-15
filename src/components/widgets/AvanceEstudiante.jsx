@@ -13,6 +13,7 @@ const ESTADOS = {
 
 function textoExamen(examen) {
   if (!examen) return 'Sin capturar';
+  if (examen.reprogramado) return 'Reprogramado';
   if (!examen.presento) return 'No presentó';
   return `Calificación ${examen.calificacion.toFixed(2)}`;
 }

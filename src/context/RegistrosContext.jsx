@@ -255,7 +255,7 @@ export function RegistrosProvider({ children }) {
       setCargaPlan({ cargando: false, error: null });
     } catch (e) {
       setPlan(PLAN_VACIO);
-      setCargaPlan({ cargando: false, error: errorVisible(e) });
+      setCargaPlan({ cargando: false, error: e?.codigo === 'PERMISO_DENEGADO' ? null : errorVisible(e) });
     }
   }
 
@@ -333,6 +333,7 @@ export function RegistrosProvider({ children }) {
     revocarMencion: (id) => eliminar('menciones', id),
     PROGRAMAS_EDUCATIVOS: catalogos.programasEducativos || [],
     TIEMPOS: catalogos.tiempos || [],
+    PARENTESCOS: catalogos.parentescos || [],
     MODALIDADES: catalogos.modalidades || [],
     MATERIAS: catalogos.materias || [],
     HORAS_CLASE: catalogos.horasClase || [],

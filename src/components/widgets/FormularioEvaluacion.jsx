@@ -12,7 +12,8 @@ import { filtrarEstudiantes, nombreCompleto, registroActivo, segunEstado } from 
 import { inscripcionDelEstudiante } from '../../utils/inscripciones.js';
 import { CALIFICACION_MAXIMA, CALIFICACION_MINIMA, ajustarCalificacion, calificacionValida, evaluacionDe, materiasInscritas } from '../../utils/evaluaciones.js';
 import { acreditadasFuera } from '../../utils/kardex.js';
-import { SUGERIDA_NP, sugeridaDe } from '../../utils/planTrabajo.js';
+import { SUGERIDA_NP, examenDeClase, sugeridaDe } from '../../utils/planTrabajo.js';
+import { esAdministradorTI } from '../../utils/permisos.js';
 import '../../styles/widgets/FormularioEvaluacion.css';
 
 function desdeEvaluacion(evaluacion) {
@@ -27,7 +28,7 @@ function igual(a, b) {
   return JSON.stringify(a) === JSON.stringify(b);
 }
 
-function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, sugeridas }) {
+function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, sugeridas, bloqueos }) {
   const { guardarEvaluacion, guardarBorrador, obtenerBorrador, eliminarBorrador } = useRegistros();
   const [base] = useState(() => desdeEvaluacion(evaluacion));
   const clave = `formularioEvaluacion:${cicloId}:${alumno.id}`;
@@ -137,6 +138,14 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
                 </div>
               );
             }
+            if (bloqueos.has(m.id)) {
+              return (
+                <div key={m.id} className="widget-formulario-evaluacion-materia">
+                  <Checkbox checked={marcada} disabled label={m.nombre} onChange={() => {}} />
+                  <span className="widget-formulario-evaluacion-bloqueada">{bloqueos.get(m.id)}</span>
+                </div>
+              );
+            }
             if (ajenas.has(m.id)) {
               return (
                 <div key={m.id} className="widget-formulario-evaluacion-materia">
@@ -197,7 +206,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
 export default function FormularioEvaluacion() {
   const { ESTUDIANTES, GRUPOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, CICLOS, cicloActivoId, CARGA, PLAN_TRABAJO } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, abrirPanelControl, filtroEstado } = useUI();
-  const { puede, cuentaActiva } = useAuth();
+  const { puede, cuentaActiva, rolesSesion } = useAuth();
   const alumno = registroActivo(segunEstado(filtrarEstudiantes(ESTUDIANTES, GRUPOS, terminoBusqueda), filtroEstado), registroSeleccionadoId);
 
   let mensaje = null;
@@ -230,9 +239,20 @@ export default function FormularioEvaluacion() {
   const ajenas = new Set(puede('evaluaciones', 'editar') ? [] : (inscripcionDelEstudiante(INSCRIPCIONES, cicloActivoId, alumno)?.materias ?? [])
     .filter((m) => m.docenteId !== cuentaActiva?.usuario)
     .map((m) => m.materia));
+  const bloqueos = new Map();
+  if (!esAdministradorTI(rolesSesion) && PLAN_TRABAJO.cicloId === cicloActivoId) {
+    materias.filter((m) => !ajenas.has(m.id)).forEach((m) => {
+      const clase = PLAN_TRABAJO.clases.find((c) => c.materia === m.id && c.alumnos.includes(alumno.id));
+      if (!clase) return;
+      const examen = examenDeClase(PLAN_TRABAJO, clase);
+      if (examen.reprogramados.has(alumno.id)) bloqueos.set(m.id, 'Examen por reprogramar: captúralo antes de calificar');
+      else if (!examen.completo) bloqueos.set(m.id, 'Primero registra el examen de todo el grupo');
+    });
+  }
   return (
     <Captura
       key={`${cicloActivoId}:${alumno.id}:${evaluacion?.version ?? 0}`}
+      bloqueos={bloqueos}
       alumno={alumno}
       cicloId={cicloActivoId}
       evaluacion={evaluacion}

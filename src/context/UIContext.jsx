@@ -111,17 +111,21 @@ export function UIProvider({ children }) {
     setMateriaResaltada(null);
   }
 
-  function abrirEvaluacion(estudiante, materia) {
-    setVistaActual('evaluaciones');
+  function abrirEstudianteEn(vista, estudiante) {
+    setVistaActual(vista);
     setFiltroEstado(estudiante.activo === false ? 'inactivos' : 'activos');
     setRegistroSeleccionadoId(estudiante.id);
+  }
+
+  function abrirEvaluacion(estudiante, materia) {
+    abrirEstudianteEn('evaluaciones', estudiante);
     setMateriaResaltada(materia);
   }
 
   const value = {
     sidebar3Abierto, cerrarSidebar3,
     registroEnEdicionId, abrirNuevoRegistro, abrirEdicionRegistro,
-    registroSeleccionadoId, setRegistroSeleccionadoId,
+    registroSeleccionadoId, setRegistroSeleccionadoId, abrirEstudianteEn,
     materiaResaltada, abrirEvaluacion,
     registrosAbierto, setRegistrosAbierto,
     filtroEstado, setFiltroEstado,

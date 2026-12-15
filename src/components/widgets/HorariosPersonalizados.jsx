@@ -6,11 +6,11 @@ import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { esAdministradorTI } from '../../utils/permisos.js';
-import { personalizadasDe, tramosHorario, tipoHorario } from '../../utils/inscripciones.js';
+import { claseEnCurso, personalizadasDe, tramosHorario, tipoHorario } from '../../utils/inscripciones.js';
 import { nombreCompleto } from '../../utils/registros.js';
 import '../../styles/widgets/HorariosPersonalizados.css';
 
-export default function HorariosPersonalizados({ grupo }) {
+export default function HorariosPersonalizados({ grupo, docenteId = null, ahora = null }) {
   const { CICLOS, cicloActivoId, INSCRIPCIONES, MATERIAS, PERSONAL, ESTUDIANTES, MODALIDADES, HORAS_CLASE, eliminarHorarioPersonalizado, guardarHorarioPersonalizado } = useRegistros();
   const { abrirHorarioPersonalizado } = useUI();
   const { puede, rolesSesion, rolActivo } = useAuth();
@@ -21,7 +21,9 @@ export default function HorariosPersonalizados({ grupo }) {
   const ciclo = CICLOS.find((c) => c.id === cicloActivoId);
   if (!ciclo) return null;
   const editable = puede('inicio', 'editar') && (!ciclo.cerrado || esAdministradorTI(rolesSesion.filter(rolActivo)));
-  const lista = personalizadasDe(INSCRIPCIONES, ciclo.id, grupo.id);
+  const lista = personalizadasDe(INSCRIPCIONES, ciclo.id, grupo.id)
+    .map((p) => (docenteId ? { ...p, propias: p.materias.filter((m) => m.docenteId === docenteId) } : { ...p, propias: p.materias }))
+    .filter((p) => p.propias.length > 0);
   if (lista.length === 0) return null;
   const tipo = tipoHorario(grupo, MODALIDADES);
 
@@ -80,12 +82,16 @@ export default function HorariosPersonalizados({ grupo }) {
                 </>
               )}
             </div>
-            {p.materias.map((m) => {
+            {p.propias.map((m) => {
               const materia = MATERIAS.find((x) => x.id === m.materia);
               const docente = PERSONAL.find((x) => x.id === m.docenteId);
+              const enCurso = !!ahora && claseEnCurso(m.horario, HORAS_CLASE, ahora);
               return (
-                <div key={m.materia} className="widget-horarios-personalizados-materia">
-                  <span className="widget-horarios-personalizados-materia-nombre">{materia ? `${materia.clave} · ${materia.nombre}` : m.materia}</span>
+                <div key={m.materia} className={'widget-horarios-personalizados-materia' + (enCurso ? ' widget-horarios-personalizados-en-curso' : '')}>
+                  <span className="widget-horarios-personalizados-materia-nombre">
+                    {enCurso && <span className="widget-horarios-personalizados-en-curso-etiqueta">En curso</span>}
+                    {materia ? `${materia.clave} · ${materia.nombre}` : m.materia}
+                  </span>
                   <span>{docente ? nombreCompleto(docente) : 'Sin docente'}</span>
                   <span className="widget-horarios-personalizados-celda">
                   <span className="widget-horarios-personalizados-horario">

@@ -13,7 +13,7 @@ import '../../styles/widgets/VistaPreviaKardex.css';
 
 const MARGEN_INFERIOR = 46;
 
-export default function VistaPreviaKardex() {
+export default function VistaPreviaKardex({ onCerrar = null }) {
   const { ESTUDIANTES, GRUPOS, KARDEX, MATERIAS, PROGRAMAS_EDUCATIVOS, MODALIDADES, TIEMPOS, PLANTEL } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, filtroEstado } = useUI();
   const iframeRef = useRef(null);
@@ -36,7 +36,17 @@ export default function VistaPreviaKardex() {
     const mensaje = alumno
       ? `${nombreCompleto(alumno)} aún no tiene calificaciones en su kárdex. Usa el «+» del estudiante en la lista para capturarlas.`
       : 'Elige un estudiante de la lista para ver su kárdex.';
-    return <p className="widget-vista-previa-kardex-mensaje">{mensaje}</p>;
+    if (!onCerrar) return <p className="widget-vista-previa-kardex-mensaje">{mensaje}</p>;
+    return (
+      <div className="widget-vista-previa-kardex">
+        <header className="widget-vista-previa-kardex-cabecera">
+          <button type="button" className="widget-vista-previa-kardex-cerrar" title="Ocultar vista previa" onClick={onCerrar}>
+            <i className="ri-close-line" aria-hidden="true" />
+          </button>
+        </header>
+        <p className="widget-vista-previa-kardex-mensaje">{mensaje}</p>
+      </div>
+    );
   }
 
   const grupo = GRUPOS.find((g) => g.id === alumno.grupo);
@@ -71,10 +81,21 @@ export default function VistaPreviaKardex() {
 
   return (
     <div className="widget-vista-previa-kardex">
-      <div className="widget-vista-previa-kardex-acciones">
+      {onCerrar && (
+        <header className="widget-vista-previa-kardex-cabecera">
+          <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Firma de conformidad" />
+          <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>
+          <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}><i className="ri-printer-line" /> Imprimir / PDF</BotonS>
+          <button type="button" className="widget-vista-previa-kardex-cerrar" title="Ocultar vista previa" onClick={onCerrar}>
+            <i className="ri-close-line" aria-hidden="true" />
+          </button>
+        </header>
+      )}
+      {!onCerrar && <div className="widget-vista-previa-kardex-acciones">
         <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Incluir firma de conformidad" />
-        <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}>Imprimir / PDF</BotonS>
-      </div>
+        <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>
+        <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}><i className="ri-printer-line" /> Imprimir / PDF</BotonS>
+      </div>}
       <div className="widget-vista-previa-kardex-zona">
         <div ref={marcoRef} className="widget-vista-previa-kardex-marco" onScroll={onScroll}>
           <div className="widget-vista-previa-kardex-hoja" style={{ width: ANCHO_HOJA_KARDEX * escala, height: altoDocumento * escala }}>

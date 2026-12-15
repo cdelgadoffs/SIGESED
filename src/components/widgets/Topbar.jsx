@@ -10,6 +10,7 @@ import { useAjustesVisuales } from '../../context/AjustesVisualesContext.jsx';
 import { NIVELES_BRILLO } from '../../utils/brillo.js';
 import logo from '../../assets/SIGESED-BLACK-HORIZONTAL.jpg';
 import '../../styles/widgets/Topbar.css';
+import { esAdministradorTI } from '../../utils/permisos.js';
 
 const PREFIJO_BRILLO = 'brillo:';
 const MAX_SUGERENCIAS = 8;
@@ -23,7 +24,8 @@ const VISTAS_SISTEMA = [
 export default function Topbar({ opcionesConfiguracion = [], onSeleccionarConfiguracion }) {
   const { toggleSidebar5, terminoBusqueda, setTerminoBusqueda, setVistaActual, setRegistroSeleccionadoId, setRegistrosAbierto, setFiltroEstado } = useUI();
   const { ESTUDIANTES, GRUPOS } = useRegistros();
-  const { cerrarSesion, cuentaActiva, puede } = useAuth();
+  const { cerrarSesion, cuentaActiva, puede, rolesSesion } = useAuth();
+  const esTI = esAdministradorTI(rolesSesion);
   const sugerencias = !puede('matricula') ? [] : filtrarEstudiantes(ESTUDIANTES, GRUPOS, terminoBusqueda).slice(0, MAX_SUGERENCIAS).map((e) => ({
     id: e.id,
     texto: nombreCompleto(e),
@@ -74,7 +76,7 @@ export default function Topbar({ opcionesConfiguracion = [], onSeleccionarConfig
           onElegir={abrirEstudiante}
         />
         <FechaDia />
-        {cuentaActiva && <span className="widget-topbar-cuenta" title={cuentaActiva.correo}><i className="ri-user-line" /> {cuentaActiva.nombre}</span>}
+        {cuentaActiva && <span className={'widget-topbar-cuenta' + (esTI ? ' widget-topbar-cuenta-ti' : '')} title={esTI ? `Administrador TI · ${cuentaActiva.correo}` : cuentaActiva.correo}><i className={esTI ? 'ri-shield-user-line' : 'ri-user-line'} /> {cuentaActiva.nombre}</span>}
         <BotonS onClick={async () => { await cerrarSesion(); setVistaActual('publico:inicio'); }}>Salir</BotonS>
         <BotonExpandible
           icono="ri-settings-3-line"

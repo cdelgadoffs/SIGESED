@@ -24,3 +24,17 @@
   font-size: 13px;
   color: #555;
 }
+.widget-formulario-estudiante-seccion {
+  flex-basis: 100%;
+  margin-top: 6px;
+  padding-top: 10px;
+  border-top: 1px solid #e5e7eb;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  color: #555;
+}
+.widget-formulario-estudiante-propio {
+  flex-basis: 100%;
+}

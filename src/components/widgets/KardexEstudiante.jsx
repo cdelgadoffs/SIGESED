@@ -41,6 +41,7 @@ function Kardex({ alumno }) {
   const { contenedorRef, thumb, onScroll, onArrastrarThumb } = useScrollbarPersonalizada();
   const [filtro, setFiltro] = useState(TODOS);
   const [alternados, setAlternados] = useState(() => new Set());
+  const [previaOculta, setPreviaOculta] = useState(true);
 
   const grupo = GRUPOS.find((g) => g.id === alumno.grupo);
   const kardex = KARDEX.find((k) => k.estudianteId === alumno.id);
@@ -55,6 +56,8 @@ function Kardex({ alumno }) {
   const alternar = (n) => setAlternados((prev) => { const s = new Set(prev); if (s.has(n)) s.delete(n); else s.add(n); return s; });
   const todosAbiertos = visibles.length > 0 && visibles.every(abierto);
   const alternarTodos = () => setAlternados(new Set(cuatrimestres.filter((c) => completo(c) !== todosAbiertos).map((c) => c.numero)));
+  const numeroDe = new Map();
+  cuatrimestres.flatMap((c) => c.materias).forEach((m, i) => numeroDe.set(m, i + 1));
   const iniciales = [alumno.nombre, alumno.primerApellido].map((t) => (t ?? '').trim()[0] ?? '').join('').toUpperCase();
 
   return (
@@ -74,7 +77,7 @@ function Kardex({ alumno }) {
             <strong>{formatoPromedio(kardex?.promedioGeneral ?? null)}</strong>
             <small>{kardex?.totalMaterias ?? 0} {kardex?.totalMaterias === 1 ? 'materia' : 'materias'}</small>
           </div>
-          <MencionHonorifica alumno={alumno} />
+          <MencionHonorifica alumno={alumno} promedio={kardex?.promedioGeneral ?? null} />
           <dl className="widget-kardex-estudiante-datos">
             <div><dt>Programa</dt><dd>{nombreDeCatalogo(PROGRAMAS_EDUCATIVOS, grupo?.programaEducativo) || '—'}</dd></div>
             <div><dt>Grupo</dt><dd>{grupo?.nombre ?? '—'}</dd></div>
@@ -102,17 +105,18 @@ function Kardex({ alumno }) {
             ) : (
               <table>
                 <thead>
-                  <tr><th className="widget-kardex-estudiante-th-todos" onClick={alternarTodos} title={todosAbiertos ? 'Colapsar todos' : 'Expandir todos'}><i className={todosAbiertos ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />Clave</th><th>Materia</th><th className="widget-kardex-estudiante-cal">Calif.</th><th>Observaciones</th><th className="widget-kardex-estudiante-acciones" aria-label="Acciones"></th></tr>
+                  <tr><th className="widget-kardex-estudiante-th-todos" onClick={alternarTodos} title={todosAbiertos ? 'Colapsar todos' : 'Expandir todos'}><i className={todosAbiertos ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />Clave</th><th>Materia</th><th className="widget-kardex-estudiante-origen">Origen</th><th className="widget-kardex-estudiante-cal">Calif.</th><th>Observaciones</th><th className="widget-kardex-estudiante-acciones" aria-label="Acciones"></th></tr>
                 </thead>
                 {visibles.map((c) => (
                   <tbody key={c.numero}>
                     <tr className={'widget-kardex-estudiante-cuatri' + (completo(c) ? ' widget-kardex-estudiante-cuatri-completo' : '')} onClick={() => alternar(c.numero)}>
-                      <td colSpan={5}>
+                      <td colSpan={6}>
                         <div className="widget-kardex-estudiante-cuatri-fila">
                           <span>
                             <i className={abierto(c) ? 'ri-arrow-down-s-line' : 'ri-arrow-right-s-line'} />
                             {nombreCuatrimestre(c.numero)}
                             <small>{calificadas(c)} de {totalDe(c.numero)}</small>
+                            <span className="widget-kardex-estudiante-cuatri-progreso"><span style={{ width: `${totalDe(c.numero) ? Math.min(100, (calificadas(c) / totalDe(c.numero)) * 100) : 0}%` }} /></span>
                           </span>
                           <BadgeDinamico texto={`Promedio ${formatoPromedio(c.promedio)}`} tono={c.promedio >= CALIFICACION_APROBATORIA ? 'azul' : 'rojo'} />
                         </div>
@@ -122,12 +126,19 @@ function Kardex({ alumno }) {
                       const materia = materiaDe.get(m.materia);
                       return (
                         <tr key={m.registroId ?? `${m.cicloId}:${m.materia}`}>
-                          <td className="widget-kardex-estudiante-clave">{materia?.clave}</td>
+                          <td className="widget-kardex-estudiante-clave"><span className="widget-kardex-estudiante-numero">{numeroDe.get(m)}</span>{materia?.clave}</td>
                           <td className="widget-kardex-estudiante-materia">
                             {materia?.nombre ?? m.materia}
                           </td>
-                          <td className={'widget-kardex-estudiante-cal ' + (m.calificacion >= CALIFICACION_APROBATORIA ? 'widget-kardex-estudiante-aprobada' : 'widget-kardex-estudiante-reprobada')}>{textoCalificacion(m)}</td>
-                          <td className="widget-kardex-estudiante-obs">{observacionKardex(m)}</td>
+                          <td className="widget-kardex-estudiante-origen">
+                            {m.cicloId && !m.registroId
+                              ? <span className="widget-kardex-estudiante-origen-ciclo">{m.cicloId}</span>
+                              : <span className="widget-kardex-estudiante-origen-captura">Captura</span>}
+                          </td>
+                          <td className="widget-kardex-estudiante-cal">
+                            <span className={'widget-kardex-estudiante-pastilla ' + (m.calificacion >= CALIFICACION_APROBATORIA ? 'widget-kardex-estudiante-aprobada' : 'widget-kardex-estudiante-reprobada')}>{textoCalificacion(m)}</span>
+                          </td>
+                          <td className="widget-kardex-estudiante-obs" title={observacionKardex(m) || undefined}>{observacionKardex(m)}</td>
                           <td className="widget-kardex-estudiante-acciones">
                             {puedeEditar && m.registroId && !sidebar3Abierto && (
                               <div className="widget-kardex-estudiante-opciones">
@@ -169,13 +180,23 @@ function Kardex({ alumno }) {
           )}
         </div>
       </section>
-      {!sidebar3Abierto && <VistaPreviaKardex />}
+      {!sidebar3Abierto && (previaOculta ? (
+        <button type="button" className="widget-kardex-estudiante-pestana" title="Mostrar vista previa" onClick={() => setPreviaOculta(false)}>
+          <i className="ri-arrow-left-s-line" aria-hidden="true" />
+          <span>Vista previa</span>
+        </button>
+      ) : (
+        <div className="widget-kardex-estudiante-previa">
+          <VistaPreviaKardex onCerrar={() => setPreviaOculta(true)} />
+        </div>
+      ))}
     </div>
   );
 }
 
 const ROL_FIRMA_MENCION = 'director';
 const ROLES_MENCION = ['administrador-ti', 'coordinador-educativo'];
+const PROMEDIO_MENCION = 9.5;
 
 function PdfPendientes({ alumno, grupo, kardex }) {
   const { MATERIAS, CALIFICACIONES_KARDEX, PROGRAMAS_EDUCATIVOS, PLANTEL } = useRegistros();
@@ -222,9 +243,9 @@ function PdfPendientes({ alumno, grupo, kardex }) {
   );
 }
 
-function MencionHonorifica({ alumno }) {
+function MencionHonorifica({ alumno, promedio }) {
   const { MENCIONES, PLANTEL, PERSONAL, ROLES, otorgarMencion, revocarMencion } = useRegistros();
-  const { rolesSesion, rolActivo } = useAuth();
+  const { rolesSesion, rolActivo, puedeAccion } = useAuth();
   const superusuario = rolesSesion.filter(rolActivo).some((r) => ROLES_MENCION.includes(r));
   const [modal, setModal] = useState(null);
   const [fecha, setFecha] = useState(hoyLocal());
@@ -234,6 +255,8 @@ function MencionHonorifica({ alumno }) {
   const [impresiones, setImpresiones] = useState(0);
   const iframeRef = useRef(null);
   const mencion = MENCIONES.find((m) => m.estudianteId === alumno.id);
+  const esTI = rolesSesion.filter(rolActivo).includes('administrador-ti');
+  const cumple = typeof promedio === 'number' && promedio >= PROMEDIO_MENCION;
   if (!mencion && !superusuario) return null;
 
   function cerrar() {
@@ -273,11 +296,14 @@ function MencionHonorifica({ alumno }) {
       {mencion ? (
         <>
           <BadgeDinamico texto="Mención honorífica" icono="ri-award-fill" tono="naranja" title={`Folio ${mencion.folio}`} />
-          <BotonS variant="claro" onClick={imprimir}><i className="ri-file-pdf-2-line" /> Imprimir mención</BotonS>
+          {puedeAccion('kardex', 'mencion.imprimir') && <BotonS variant="claro" onClick={imprimir}><i className="ri-file-pdf-2-line" /> Imprimir mención</BotonS>}
           {superusuario && <BotonS variant="claro" onClick={() => setModal('revocar')}>Revocar</BotonS>}
         </>
       ) : (
-        <BotonS variant="claro" onClick={() => { setFecha(hoyLocal()); setModal('otorgar'); }}><i className="ri-award-line" /> Otorgar mención honorífica</BotonS>
+        <>
+          <BotonS variant="claro" disabled={!cumple && !esTI} onClick={() => { setFecha(hoyLocal()); setModal('otorgar'); }}><i className="ri-award-line" /> Otorgar mención honorífica</BotonS>
+          {!cumple && <span className="widget-kardex-estudiante-mencion-aviso">{esTI ? `Promedio menor a ${PROMEDIO_MENCION.toFixed(2)}: como TI puedes otorgarla.` : `Requiere promedio de ${PROMEDIO_MENCION.toFixed(2)} o más.`}</span>}
+        </>
       )}
       <Modal abierto={modal === 'otorgar'} titulo="Otorgar mención honorífica" onCerrar={cerrar}>
         <p className="widget-kardex-estudiante-modal-texto">{`Mención honorífica por titulación para ${nombreCompleto(alumno)}. Fecha de la constancia:`}</p>

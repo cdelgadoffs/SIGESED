@@ -3,15 +3,16 @@ import { ApiError } from '../ApiError.js';
 const USUARIO = { id: 'usuario-local', nombre: 'Usuario local' };
 const NIVELES = { ninguno: 0, ver: 1, propio: 2, editar: 3 };
 
-const RE_GMAIL = /^(?=[a-z0-9.]{6,30}@)[a-z0-9]+(\.[a-z0-9]+)*@gmail\.com$/;
+const RE_GMAIL = /^(?=[a-z0-9.]{6,35}@)[a-z0-9]+(\.[a-z0-9]+)*@gmail\.com$/;
 const RE_TELEFONO = /^\d{10}$/;
+const RE_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
 
 const CAMPOS_PERSONA = {
   nombre: { etiqueta: 'Nombre(s)', requerido: true, max: 100, capitalizar: true },
   primerApellido: { etiqueta: 'Apellido paterno', requerido: true, max: 100, capitalizar: true },
   segundoApellido: { etiqueta: 'Apellido materno', max: 100, capitalizar: true },
   telefono: { etiqueta: 'Teléfono', formato: RE_TELEFONO, mensajeFormato: 'El teléfono debe tener 10 dígitos.' },
-  correo: { etiqueta: 'Correo', requerido: true, minusculas: true, max: 150, formato: RE_GMAIL, mensajeFormato: 'El correo debe ser una cuenta @gmail.com válida (6 a 30 letras, números o puntos antes del @).' },
+  correo: { etiqueta: 'Correo', requerido: true, minusculas: true, max: 150, formato: RE_GMAIL, mensajeFormato: 'El correo debe ser una cuenta @gmail.com válida (6 a 35 letras, números o puntos antes del @).' },
 };
 
 const ESPECIFICACIONES = {
@@ -46,6 +47,11 @@ const ESPECIFICACIONES = {
     tiempo: { etiqueta: 'Tiempo', requerido: true, catalogo: 'tiempos' },
     cuatrimestre: { etiqueta: 'Cuatrimestre', tipo: 'entero', min: 1, max: 9, omision: 1 },
     activo: { etiqueta: 'Activo', tipo: 'booleano', omision: true },
+    tutorPropio: { etiqueta: 'Es su propio tutor', tipo: 'booleano', omision: false },
+    tutorNombre: { etiqueta: 'Nombre completo del tutor', requerido: true, max: 200, capitalizar: true, salvo: 'tutorPropio' },
+    tutorParentesco: { etiqueta: 'Parentesco', requerido: true, catalogo: 'parentescos', salvo: 'tutorPropio' },
+    tutorTelefono: { etiqueta: 'Teléfono del tutor', requerido: true, formato: RE_TELEFONO, mensajeFormato: 'El teléfono del tutor debe tener 10 dígitos.', salvo: 'tutorPropio' },
+    tutorCorreo: { etiqueta: 'Correo del tutor', requerido: true, minusculas: true, max: 150, formato: RE_CORREO, mensajeFormato: 'El correo del tutor no es válido.', salvo: 'tutorPropio' },
   },
 };
 
@@ -75,7 +81,10 @@ export function exigirRol(rol, mensaje) {
 }
 
 function permisosPorRol(roles, rolesCatalogo) {
-  return Object.fromEntries(roles.map((rol) => [rol, rolesCatalogo.find((r) => r.id === rol)?.permisos ?? {}]));
+  return Object.fromEntries(roles.map((rol) => {
+    const entrada = rolesCatalogo.find((r) => r.id === rol);
+    return [rol, { ...(entrada?.permisos ?? {}), acciones: entrada?.acciones ?? [] }];
+  }));
 }
 
 function nivelEn(porRol, modulo) {
@@ -149,6 +158,17 @@ export function sesionDeTokenGoogle(token, cliente, personal, estudiantes, roles
     };
   }
   throw new ApiError('NO_REGISTRADO', 'Tu cuenta no está registrada en SIGESED.');
+}
+
+export function puedeAccion(modulo, accion) {
+  if (!sesion) throw new ApiError('NO_AUTORIZADO', 'Inicia sesión para continuar.');
+  const porRol = sesion.permisosPorRol ?? {};
+  if (nivelEn(porRol, modulo) >= NIVELES.editar) return true;
+  return Object.values(porRol).some((p) => (p.acciones ?? []).includes(accion));
+}
+
+export function exigirAccion(modulo, accion, mensaje = 'Tu rol no permite esta acción.') {
+  if (!puedeAccion(modulo, accion)) throw new ApiError('PERMISO_DENEGADO', mensaje);
 }
 
 export function exigirEscritura(modulo) {
@@ -240,6 +260,10 @@ export function prepararRegistro(tipo, datos, catalogos) {
     }
     if (def.tipo === 'lista') {
       limpio[campo] = validarLista(def, valor, catalogos);
+      return;
+    }
+    if (def.salvo && limpio[def.salvo] === true) {
+      limpio[campo] = '';
       return;
     }
     if (valor === undefined || valor === null) valor = '';
@@ -1079,6 +1103,31 @@ export function exigirSemanaExamenes(semana, hoy, fecha) {
   if (fecha < semana.inicio || fecha > semana.fin) throw falla(`La fecha del examen debe estar en la semana de exámenes (del ${semana.inicio} al ${semana.fin}).`);
 }
 
+export const ESTATUS_REPROGRAMAR = 'reprogramar';
+export const SEMANA_CIERRE = 8;
+
+export function exigirVentanaExamen(semanaExamenes, semanaCierre, hoy, registros, previos) {
+  if (semanaExamenes && hoy >= semanaExamenes.inicio && hoy <= semanaExamenes.fin) return;
+  const enCierre = semanaCierre && hoy >= semanaCierre.inicio && hoy <= semanaCierre.fin;
+  const cambios = registros.filter((r) => {
+    const previo = previos.find((p) => p.estudianteId === r.estudianteId);
+    const norma = (v) => (v === '' || v === undefined || v === null ? null : Number(v));
+    return !previo || previo.estatus !== r.estatus || norma(previo.aciertos) !== norma(r.aciertos);
+  });
+  const soloReprogramados = cambios.every((r) => previos.find((p) => p.estudianteId === r.estudianteId)?.estatus === ESTATUS_REPROGRAMAR && r.estatus !== ESTATUS_REPROGRAMAR);
+  if (enCierre && soloReprogramados) return;
+  if (enCierre) throw falla('En la semana de cierre solo se captura el examen de los alumnos marcados para reprogramar.');
+  exigirSemanaExamenes(semanaExamenes, hoy, hoy);
+}
+
+export function exigirExamenParaActa(clase, registrosExamen, estudianteId, nombreMateria) {
+  if (!clase) return;
+  const propio = registrosExamen.find((r) => r.estudianteId === estudianteId);
+  if (propio?.estatus === ESTATUS_REPROGRAMAR) throw falla(`El examen de ${nombreMateria} está marcado para reprogramar: captúralo antes de calificar.`);
+  const conEstatus = new Set(registrosExamen.map((r) => r.estudianteId));
+  if (!clase.alumnos.every((id) => conEstatus.has(id))) throw falla(`Primero registra el examen de todo el grupo en ${nombreMateria}.`);
+}
+
 export function casillasActivas(criterio, sinTarea) {
   const fuera = new Set(sinTarea.filter((s) => s.criterio === criterio.nombre && s.numero >= 1 && s.numero <= criterio.cantidad).map((s) => s.numero));
   return criterio.cantidad - fuera.size;
@@ -1118,6 +1167,7 @@ export function prepararEntregas(datos, criterios, ciclo, alumnos, estatusCatalo
     vistos.add(r.estudianteId);
     const estatus = estatusCatalogo.find((e) => e.id === r.estatus);
     if (!estatus) throw falla('El estatus de entrega no es válido.');
+    if (estatus.soloExamen && !examen) throw falla(`«${estatus.nombre}» solo aplica al examen.`);
     if (estatus.id === ESTATUS_JUSTIFICADA && !criterio.justificable) throw falla(examen ? 'El examen no se justifica: presentó o no presentó.' : `«${criterio.nombre}» no se puede justificar.`);
     let aciertos = null;
     if (examen && estatus.factor === 1) {
@@ -1230,6 +1280,7 @@ export function avanceDelAlumno(criterios, plazos, registros, sinTarea, estudian
     if (criterio.tipo === TIPO_EXAMEN) {
       const propio = propios.find((r) => r.estudianteId === estudianteId);
       if (!propio) return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, porcentaje: criterio.porcentaje, examen: null };
+      if (propio.estatus === ESTATUS_REPROGRAMAR) return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, porcentaje: criterio.porcentaje, examen: { reprogramado: true, presento: false, calificacion: null } };
       const presento = propio.estatus !== ESTATUS_SIN_ENTREGA && Number(criterio.cantidad) > 0;
       const calificacion = presento ? Math.round((Number(propio.aciertos) || 0) / Number(criterio.cantidad) * 1000) / 100 : null;
       return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, porcentaje: criterio.porcentaje, examen: { presento, calificacion } };
@@ -1270,4 +1321,12 @@ export function avanzarCuatrimestre(estudiante) {
   const cuatrimestre = estudiante.cuatrimestre ?? 1;
   if (modulos < MODULOS_POR_CUATRIMESTRE) return { ...estudiante, cuatrimestre, modulosCuatrimestre: modulos };
   return { ...estudiante, cuatrimestre: Math.min(MAX_CUATRIMESTRE, cuatrimestre + 1), modulosCuatrimestre: 0 };
+}
+
+export const PROMEDIO_MENCION = 9.5;
+
+export function exigirPromedioMencion(promedio) {
+  if (typeof promedio !== 'number' || promedio < PROMEDIO_MENCION) {
+    throw new ApiError('PROMEDIO_INSUFICIENTE', `La mención honorífica requiere promedio general de ${PROMEDIO_MENCION.toFixed(2)} o más.`);
+  }
 }

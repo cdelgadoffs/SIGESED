@@ -54,3 +54,7 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
+
+.widget-topbar-cuenta-ti i {
+  color: #fbbf24;
+}

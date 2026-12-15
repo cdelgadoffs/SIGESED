@@ -303,3 +303,18 @@
   font-size: 13px;
   color: #4b5563;
 }
+
+.widget-espacio-estudiante-tarjeta.widget-espacio-estudiante-en-curso {
+  background: #eff6ff;
+  border-color: #93c5fd;
+  border-left-color: #2563eb !important;
+}
+.widget-espacio-estudiante-en-curso-etiqueta {
+  margin-left: 8px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  background: #2563eb;
+  color: #fff;
+  font-size: 10.5px;
+  font-weight: 700;
+}
