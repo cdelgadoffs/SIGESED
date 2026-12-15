@@ -144,7 +144,7 @@ export function tituloBoleta(alumno, ciclo) {
   return `${alumno} - ${ciclo}`;
 }
 
-export function documentoBoleta({ institucion, plantel, ciclo, alumno, genero, filas, promedio, observaciones, logoIzquierdo, logoDerecho, hoja = false }) {
+export function documentoBoleta({ institucion, plantel, ciclo, alumno, genero, cuatrimestre, filas, promedio, observaciones, logoIzquierdo, logoDerecho, hoja = false }) {
   const renglones = filas.map((f) => `<tr><td>${escapar(f.materia)}</td><td${f.reprobada ? ' class="reprobada"' : ''}>${escapar(f.calificacion)}</td></tr>`).join('');
   const obs = (observaciones || '').trim();
   return `<!DOCTYPE html>
@@ -168,6 +168,7 @@ export function documentoBoleta({ institucion, plantel, ciclo, alumno, genero, f
     <img src="${escapar(logoDerecho)}" alt="Logo 55 aniversario" />
   </div>
   <div class="alumno-nombre">${TRATAMIENTO[genero] ?? 'Alumno(a)'}: <span>${escapar(alumno)}</span></div>
+  ${cuatrimestre ? `<div class="alumno-nombre"><span>${escapar(cuatrimestre)}</span></div>` : ''}
   <table>
     <thead><tr><th>Materia</th><th style="text-align:center;">Calificación</th></tr></thead>
     <tbody>${renglones}</tbody>

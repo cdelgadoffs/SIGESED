@@ -49,7 +49,10 @@ export default function AvanceEstudiante() {
                 <div className="widget-espacio-estudiante-criterios">
                   {c.avance.map((a) => (
                     <div key={a.criterio} className={'widget-espacio-estudiante-criterio' + (a.tipo === 'examen' ? ' widget-espacio-estudiante-examen' : '')}>
-                      <span className="widget-espacio-estudiante-criterio-nombre">{a.criterio}</span>
+                      <span className="widget-espacio-estudiante-criterio-nombre">
+                        {a.criterio}
+                        {typeof a.porcentaje === 'number' && <em className="widget-espacio-estudiante-criterio-valor">{`${a.porcentaje} %`}</em>}
+                      </span>
                       {a.tipo === 'examen' ? (
                         <span className="widget-espacio-estudiante-examen-texto">{textoExamen(a.examen)}</span>
                       ) : (

@@ -38,3 +38,9 @@ export function moduloDeVista(vista) {
 export function primeraVistaPermitida(puede) {
   return VISTAS_DE_RESPALDO.find((vista) => puede(moduloDeVista(vista))) ?? null;
 }
+
+const ROLES_BOLETA = [ROL_ADMINISTRADOR_TI, ROL_COORDINADOR, 'administrador-escolar', 'secretario'];
+
+export function veBoletas(rolesVigentes) {
+  return rolesVigentes.some((r) => ROLES_BOLETA.includes(r));
+}

@@ -8,8 +8,8 @@ export default function MisCalificaciones() {
   const { MI_ESPACIO } = useRegistros();
   return (
     <MarcoMovil
-      titulo="Calificaciones"
-      subtitulo={MI_ESPACIO?.ciclo ? `Ciclo escolar ${MI_ESPACIO.ciclo.id}` : ''}
+      titulo="Boletas"
+      subtitulo={MI_ESPACIO?.estudiante?.nombre ?? ''}
       accion={<MenuMovil />}
       navegacion={<NavegacionMovil />}
     >

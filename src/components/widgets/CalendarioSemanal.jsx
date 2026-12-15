@@ -18,7 +18,7 @@ function estadoDe(desde, hasta, hoy) {
 
 const ETIQUETAS = { concluida: 'Concluida', actual: 'En curso', proxima: 'Próxima' };
 
-function Semana({ semana, asuetos, hoy }) {
+export function Semana({ semana, asuetos, hoy }) {
   const estado = estadoDe(semana.inicio, semana.fin, hoy);
   const dias = diasDeSemana(semana, asuetos, hoy);
   const asuetosSemana = dias.filter((d) => d.asueto);
@@ -56,7 +56,7 @@ function Semana({ semana, asuetos, hoy }) {
   );
 }
 
-function Vacaciones({ periodo, hoy }) {
+export function Vacaciones({ periodo, hoy }) {
   const estado = estadoDe(periodo.inicio, periodo.fin, hoy);
   return (
     <div className={`widget-calendario-semanal-semana widget-calendario-semanal-vacaciones widget-calendario-semanal-${estado}`}>

@@ -44,3 +44,9 @@ export function segunEstado(registros, filtro) {
 export function ordenarPorTexto(registros, texto) {
   return [...registros].sort((a, b) => texto(a).localeCompare(texto(b), 'es', { sensitivity: 'base', numeric: true }));
 }
+
+export const CUATRIMESTRES = Array.from({ length: 9 }, (_, i) => `${i + 1}° Cuatrimestre`);
+
+export function textoCuatrimestre(numero) {
+  return CUATRIMESTRES[(numero ?? 1) - 1] ?? CUATRIMESTRES[0];
+}

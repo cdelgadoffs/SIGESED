@@ -4,9 +4,10 @@ import BotonS from '../base/BotonS.jsx';
 import Modal from '../base/Modal.jsx';
 import HorariosPersonalizados from './HorariosPersonalizados.jsx';
 import BotonHorarioPersonalizado from './BotonHorarioPersonalizado.jsx';
+import AnilloRendimiento from './AnilloRendimiento.jsx';
 import { useState } from 'react';
 import { useAuth } from '../../context/AuthContext.jsx';
-import { esAdministradorTI } from '../../utils/permisos.js';
+import { esAdministradorTI, esSoloDocente } from '../../utils/permisos.js';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { ESTADOS_CICLO, diasEntre, fechaDiaMes, hoyLocal } from '../../utils/fechas.js';
@@ -35,7 +36,8 @@ function avanceDe(ciclo, hoy) {
 export default function ResumenCiclo() {
   const { CICLOS, cicloActivoId, GRUPOS, MODALIDADES, MATERIAS, HORAS_CLASE, PERSONAL, INSCRIPCIONES, CARGA } = useRegistros();
   const { abrirPanelControl, setGrupoEnInscripcionId } = useUI();
-  const { puede, rolesSesion, rolActivo } = useAuth();
+  const { puede, rolesSesion, rolActivo, cuentaActiva } = useAuth();
+  const soloDocente = esSoloDocente(rolesSesion.filter(rolActivo));
   const superusuario = puede('inicio', 'editar') && esAdministradorTI(rolesSesion.filter(rolActivo));
   const [porEditar, setPorEditar] = useState(null);
   const ciclo = CICLOS.find((c) => c.id === cicloActivoId);
@@ -53,6 +55,7 @@ export default function ResumenCiclo() {
   const estado = ESTADOS_CICLO[ciclo.estado] ?? ESTADOS_CICLO['sin-configurar'];
   const inscritos = GRUPOS
     .map((g) => ({ grupo: g, materias: inscripcionDe(INSCRIPCIONES, ciclo.id, g.id)?.materias ?? [] }))
+    .map((e) => (soloDocente ? { ...e, materias: e.materias.filter((m) => m.docenteId === cuentaActiva?.usuario) } : e))
     .filter((e) => e.materias.length > 0);
   const docentes = new Set(inscritos.flatMap((e) => e.materias.map((m) => m.docenteId)).filter(Boolean));
   const totalMaterias = inscritos.reduce((n, e) => n + e.materias.length, 0);
@@ -82,9 +85,14 @@ export default function ResumenCiclo() {
         <div className="widget-resumen-ciclo-datos">
           <Dato etiqueta="Semana actual" valor={ciclo.semanaActual?.nombre ?? '—'} detalle={ciclo.asuetoHoy ? 'Hoy es asueto' : null} />
           <Dato {...tiempo} />
-          <Dato etiqueta="Grupos" valor={inscritos.length} />
-          <Dato etiqueta="Materias" valor={totalMaterias} />
-          <Dato etiqueta="Docentes" valor={docentes.size} />
+          <div className="widget-resumen-ciclo-dato widget-resumen-ciclo-rendimiento">
+            <AnilloRendimiento />
+            <div className="widget-resumen-ciclo-conteos">
+              <span><strong>{inscritos.length}</strong>{inscritos.length === 1 ? ' grupo' : ' grupos'}</span>
+              <span><strong>{totalMaterias}</strong>{totalMaterias === 1 ? ' materia' : ' materias'}</span>
+              {!soloDocente && <span><strong>{docentes.size}</strong>{docentes.size === 1 ? ' docente' : ' docentes'}</span>}
+            </div>
+          </div>
         </div>
         {avance !== null && (
           <div className="widget-resumen-ciclo-avance">

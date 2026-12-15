@@ -6,7 +6,7 @@ import CodigoQR from './CodigoQR.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
-import { estiloGenero, filtrarEstudiantes, nombreCompleto, nombreDeCatalogo, registroActivo, segunEstado } from '../../utils/registros.js';
+import { estiloGenero, filtrarEstudiantes, nombreCompleto, nombreDeCatalogo, registroActivo, segunEstado, textoCuatrimestre } from '../../utils/registros.js';
 import '../../styles/widgets/FichaEstudiante.css';
 
 export default function FichaEstudiante() {
@@ -44,6 +44,8 @@ export default function FichaEstudiante() {
           <dd>{grupo ? nombreDeCatalogo(MODALIDADES, grupo.modalidad) : '—'}</dd>
           <dt>Tiempo</dt>
           <dd>{nombreDeCatalogo(TIEMPOS, alumno.tiempo)}</dd>
+          <dt>Cuatrimestre</dt>
+          <dd>{textoCuatrimestre(alumno.cuatrimestre)}</dd>
           <dt>Teléfono</dt>
           <dd>{alumno.telefono || 'Sin registrar'}</dd>
           <dt>Correo</dt>

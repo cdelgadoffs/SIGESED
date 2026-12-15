@@ -20,7 +20,7 @@ export function tonoEstatus(id) {
 export function criteriosDe(filas, docenteId, alcance) {
   return filas
     .filter((f) => f.docenteId === docenteId && f.alcance === alcance)
-    .map((f) => ({ tipo: f.tipo, nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad, justificable: f.tipo !== TIPO_EXAMEN && f.justificable !== false, entregaProgramada: f.tipo !== TIPO_EXAMEN && f.entregaProgramada === true }))
+    .map((f) => ({ tipo: f.tipo, nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad, justificable: f.tipo !== TIPO_EXAMEN && f.justificable !== false, entregaProgramada: f.tipo !== TIPO_EXAMEN && f.entregaProgramada === true, semanaInicio: f.tipo === TIPO_EXAMEN ? null : (Number(f.semanaInicio) || 1) }))
     .sort((a, b) => (a.tipo === TIPO_EXAMEN ? -1 : b.tipo === TIPO_EXAMEN ? 1 : 0));
 }
 
@@ -142,3 +142,16 @@ export function estadosDeAlumno(criterio, registros, sinTarea, estudianteId, pla
     return { numero, estado: estadoPlazo(plazoDeCasilla(numero), hoy) === 'vencida' ? ESTATUS_SIN_ENTREGA : 'pendiente' };
   });
 }
+
+export const SEMANAS_DE_CLASE = 6;
+
+export function cicloEnCursoDelPlan(ciclos) {
+  return ciclos.find((c) => c.iniciado && !c.cerrado) ?? null;
+}
+
+export const NIVELES_RENDIMIENTO = {
+  excelente: { texto: 'Excelente', color: '#16a34a' },
+  bueno: { texto: 'Bueno', color: '#2563eb' },
+  regular: { texto: 'Regular', color: '#d97706' },
+  malo: { texto: 'Malo', color: '#dc2626' },
+};

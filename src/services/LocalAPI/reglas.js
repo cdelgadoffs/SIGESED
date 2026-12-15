@@ -44,6 +44,7 @@ const ESPECIFICACIONES = {
     genero: { etiqueta: 'Género', requerido: true, catalogo: 'generos' },
     grupo: { etiqueta: 'Grupo', requerido: true, catalogo: 'grupos' },
     tiempo: { etiqueta: 'Tiempo', requerido: true, catalogo: 'tiempos' },
+    cuatrimestre: { etiqueta: 'Cuatrimestre', tipo: 'entero', min: 1, max: 9, omision: 1 },
     activo: { etiqueta: 'Activo', tipo: 'booleano', omision: true },
   },
 };
@@ -228,6 +229,13 @@ export function prepararRegistro(tipo, datos, catalogos) {
       if (valor === undefined || valor === null) valor = def.omision;
       if (typeof valor !== 'boolean') throw falla(`El campo «${def.etiqueta}» debe ser verdadero o falso.`);
       limpio[campo] = valor;
+      return;
+    }
+    if (def.tipo === 'entero') {
+      if (valor === undefined || valor === null || valor === '') valor = def.omision;
+      const numero = typeof valor === 'string' && /^\d+$/.test(valor.trim()) ? Number(valor) : valor;
+      if (!Number.isInteger(numero) || numero < def.min || numero > def.max) throw falla(`El campo «${def.etiqueta}» debe ser un entero del ${def.min} al ${def.max}.`);
+      limpio[campo] = numero;
       return;
     }
     if (def.tipo === 'lista') {
@@ -954,9 +962,11 @@ export function prepararCriterios(lista) {
     if (!Number.isInteger(c.cantidad) || c.cantidad < 1 || c.cantidad > MAX_CASILLAS) throw falla(`La cantidad de «${nombre}» debe ser un entero del 1 al ${MAX_CASILLAS}.`);
     if (c.justificable !== undefined && typeof c.justificable !== 'boolean') throw falla(`Indica si «${nombre}» se puede justificar.`);
     if (c.entregaProgramada !== undefined && typeof c.entregaProgramada !== 'boolean') throw falla(`Indica si «${nombre}» tiene entrega programada.`);
-    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable !== false, entregaProgramada: c.entregaProgramada === true };
+    const semanaInicio = c.semanaInicio ?? 1;
+    if (!Number.isInteger(semanaInicio) || semanaInicio < 1 || semanaInicio > SEMANAS_DE_CLASE) throw falla(`La semana de inicio de «${nombre}» va de 1 a ${SEMANAS_DE_CLASE}.`);
+    return { tipo: 'normal', nombre, porcentaje: c.porcentaje, cantidad: c.cantidad, justificable: c.justificable !== false, entregaProgramada: c.entregaProgramada === true, semanaInicio };
   });
-  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad, justificable: false, entregaProgramada: false }, ...otros];
+  const limpios = [{ tipo: TIPO_EXAMEN, nombre: CRITERIO_EXAMEN, porcentaje: examen.porcentaje, cantidad: examen.cantidad, justificable: false, entregaProgramada: false, semanaInicio: null }, ...otros];
   const suma = Math.round(limpios.reduce((t, c) => t + c.porcentaje, 0) * 100) / 100;
   if (suma !== 100) throw falla(`Los criterios deben sumar 100 %; suman ${suma} %.`);
   return limpios;
@@ -972,7 +982,7 @@ export function criteriosEfectivos(filas, docenteId, materia) {
   const propias = filas.filter((f) => f.docenteId === docenteId);
   const excepcion = propias.filter((f) => f.alcance === materia);
   const usadas = excepcion.length > 0 ? excepcion : propias.filter((f) => f.alcance === ALCANCE_GLOBAL);
-  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f), entregaProgramada: esEntregaProgramada(f) }));
+  return usadas.map((f) => ({ tipo: f.tipo || 'normal', nombre: f.criterio, porcentaje: f.porcentaje, cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f), entregaProgramada: esEntregaProgramada(f), semanaInicio: semanaInicioDe(f) }));
 }
 
 export function esJustificable(fila) {
@@ -985,10 +995,25 @@ export function esEntregaProgramada(fila) {
   return fila.entregaProgramada === true || fila.entregaProgramada === 'true' || fila.entregaProgramada === 'TRUE';
 }
 
+export function semanaInicioDe(fila) {
+  if ((fila.tipo || 'normal') === TIPO_EXAMEN) return null;
+  const valor = Number(fila.semanaInicio);
+  return Number.isInteger(valor) && valor >= 1 && valor <= SEMANAS_DE_CLASE ? valor : 1;
+}
+
+export function exigirSemanasInicioFijas(anteriores, nuevos, cicloEnCurso, superusuario) {
+  if (!cicloEnCurso) return false;
+  const cambiados = nuevos.filter((c) => c.tipo !== TIPO_EXAMEN && c.semanaInicio !== (anteriores.find((a) => a.nombre === c.nombre)?.semanaInicio ?? 1));
+  if (cambiados.length === 0) return false;
+  if (!superusuario) throw falla(`El ciclo ${cicloEnCurso.id} ya se inició: la semana de inicio de «${cambiados[0].nombre}» solo se define mientras se configura el ciclo.`);
+  return true;
+}
+
 export const SEMANAS_DE_CLASE = 6;
 
-export function semanaPorOmision(numero, cantidad) {
-  return Math.min(SEMANAS_DE_CLASE, Math.floor(((numero - 1) * SEMANAS_DE_CLASE) / cantidad) + 1);
+export function semanaPorOmision(numero, cantidad, semanaInicio = 1) {
+  const disponibles = SEMANAS_DE_CLASE - semanaInicio + 1;
+  return Math.min(SEMANAS_DE_CLASE, semanaInicio + Math.floor(((numero - 1) * disponibles) / cantidad));
 }
 
 function sumarDias(iso, dias) {
@@ -1009,7 +1034,7 @@ export function plazosDeClase(criterios, ciclo, programacion, dias) {
   const dia = filaDia ? filaDia.dia : diaDeEntrega(dias, inicioSemana);
   const casillas = criterios.filter((c) => c.tipo !== TIPO_EXAMEN).flatMap((c) => Array.from({ length: c.cantidad }, (_, i) => i + 1).map((numero) => {
     const fila = programacion.find((p) => p.criterio === c.nombre && p.numero === numero && p.semana);
-    const semana = fila ? fila.semana : semanaPorOmision(numero, c.cantidad);
+    const semana = fila ? fila.semana : semanaPorOmision(numero, c.cantidad, c.semanaInicio ?? 1);
     const s = (ciclo?.semanas ?? []).find((x) => x.numero === semana);
     const base = { criterio: c.nombre, numero, semana, reprogramada: !!fila, entregaProgramada: c.entregaProgramada };
     if (!s) return { ...base, abre: null, cierra: null };
@@ -1025,6 +1050,7 @@ export function prepararProgramacion(datos, criterios, plazo, ciclo, hoy, superu
   if (!criterio || criterio.tipo === TIPO_EXAMEN) throw falla('El criterio no se programa: elige uno de la materia que no sea el examen.');
   if (!Number.isInteger(datos.numero) || datos.numero < 1 || datos.numero > criterio.cantidad) throw falla(`«${criterio.nombre}» tiene ${criterio.cantidad} registros.`);
   if (!Number.isInteger(datos.semana) || datos.semana < 1 || datos.semana > SEMANAS_DE_CLASE) throw falla(`La semana va de 1 a ${SEMANAS_DE_CLASE}.`);
+  if (datos.semana < (criterio.semanaInicio ?? 1)) throw falla(`«${criterio.nombre}» empieza a contar en la semana ${criterio.semanaInicio}.`);
   const destino = (ciclo?.semanas ?? []).find((s) => s.numero === datos.semana);
   if (!destino) throw falla('El ciclo no tiene esa semana configurada.');
   if (!superusuario) {
@@ -1203,10 +1229,10 @@ export function avanceDelAlumno(criterios, plazos, registros, sinTarea, estudian
     const propios = registros.filter((r) => r.criterio === criterio.nombre);
     if (criterio.tipo === TIPO_EXAMEN) {
       const propio = propios.find((r) => r.estudianteId === estudianteId);
-      if (!propio) return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, examen: null };
+      if (!propio) return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, porcentaje: criterio.porcentaje, examen: null };
       const presento = propio.estatus !== ESTATUS_SIN_ENTREGA && Number(criterio.cantidad) > 0;
       const calificacion = presento ? Math.round((Number(propio.aciertos) || 0) / Number(criterio.cantidad) * 1000) / 100 : null;
-      return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, examen: { presento, calificacion } };
+      return { criterio: criterio.nombre, tipo: TIPO_EXAMEN, porcentaje: criterio.porcentaje, examen: { presento, calificacion } };
     }
     const fuera = new Set(sinTarea.filter((s) => s.criterio === criterio.nombre).map((s) => s.numero));
     const casillas = Array.from({ length: Number(criterio.cantidad) || 0 }, (_, i) => i + 1).map((numero) => {
@@ -1218,6 +1244,30 @@ export function avanceDelAlumno(criterios, plazos, registros, sinTarea, estudian
       const vencida = plazo?.cierra && hoy > plazo.cierra;
       return { numero, semana, estado: vencida ? ESTATUS_SIN_ENTREGA : 'pendiente' };
     });
-    return { criterio: criterio.nombre, tipo: criterio.tipo || 'normal', casillas };
+    return { criterio: criterio.nombre, tipo: criterio.tipo || 'normal', porcentaje: criterio.porcentaje, casillas };
   });
+}
+
+export const NIVELES_RENDIMIENTO = [
+  { id: 'excelente', desde: 90 },
+  { id: 'bueno', desde: 80 },
+  { id: 'regular', desde: 70 },
+  { id: 'malo', desde: 0 },
+];
+
+export function rendimientoDe(sugeridas) {
+  const medidas = sugeridas.filter((s) => s.sugerida !== null && typeof s.acumulado === 'number');
+  if (medidas.length === 0) return null;
+  const porcentaje = Math.round((medidas.reduce((t, s) => t + s.acumulado, 0) / medidas.length) * 100) / 100;
+  return { porcentaje, alumnos: new Set(medidas.map((s) => s.estudianteId)).size, nivel: NIVELES_RENDIMIENTO.find((n) => porcentaje >= n.desde).id };
+}
+
+export const MAX_CUATRIMESTRE = 9;
+export const MODULOS_POR_CUATRIMESTRE = 2;
+
+export function avanzarCuatrimestre(estudiante) {
+  const modulos = (estudiante.modulosCuatrimestre ?? 0) + 1;
+  const cuatrimestre = estudiante.cuatrimestre ?? 1;
+  if (modulos < MODULOS_POR_CUATRIMESTRE) return { ...estudiante, cuatrimestre, modulosCuatrimestre: modulos };
+  return { ...estudiante, cuatrimestre: Math.min(MAX_CUATRIMESTRE, cuatrimestre + 1), modulosCuatrimestre: 0 };
 }

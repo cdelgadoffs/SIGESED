@@ -202,3 +202,104 @@
   color: #9ca3af;
   text-decoration: line-through;
 }
+
+.widget-espacio-estudiante-criterio-nombre {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+}
+.widget-espacio-estudiante-criterio-valor {
+  font-style: normal;
+  font-weight: 700;
+  color: #1d4ed8;
+}
+.widget-espacio-estudiante-examen .widget-espacio-estudiante-criterio-valor {
+  color: #6d28d9;
+}
+
+.widget-espacio-estudiante-anio {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.widget-espacio-estudiante-anio h3 {
+  margin: 4px 2px 0;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  color: #6b7280;
+}
+.widget-espacio-estudiante-boleta {
+  padding: 0;
+  overflow: hidden;
+}
+.widget-espacio-estudiante-boleta-cabeza {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  padding: 12px 14px;
+  border: none;
+  background: none;
+  font: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+.widget-espacio-estudiante-boleta-cabeza .widget-espacio-estudiante-titulo {
+  flex: 1;
+}
+.widget-espacio-estudiante-boleta-cuerpo {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 4px 14px 14px;
+  border-top: 1px solid #eef0f3;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-touch-callout: none;
+}
+.widget-espacio-estudiante-boleta-cuerpo > :not(.widget-espacio-estudiante-marca) {
+  position: relative;
+}
+.widget-espacio-estudiante-marca {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-around;
+  overflow: hidden;
+  pointer-events: none;
+  z-index: 1;
+}
+.widget-espacio-estudiante-marca span {
+  white-space: nowrap;
+  transform: rotate(-24deg);
+  font-size: 13px;
+  font-weight: 700;
+  color: rgba(30, 58, 138, 0.09);
+}
+.widget-espacio-estudiante-boleta-dato {
+  margin-top: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1d4ed8;
+}
+.widget-espacio-estudiante-boleta-fila {
+  padding: 6px 0;
+  border-bottom: 1px dashed #eef0f3;
+  font-size: 14px;
+}
+.widget-espacio-estudiante-boleta-promedio {
+  padding-top: 6px;
+  font-size: 14px;
+  font-weight: 600;
+}
+.widget-espacio-estudiante-boleta-promedio strong {
+  font-size: 17px;
+}
+.widget-espacio-estudiante-boleta-obs {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #4b5563;
+}
