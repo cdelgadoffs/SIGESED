@@ -25,3 +25,11 @@
   margin-left: auto;
   flex-shrink: 0;
 }
+
+.widget-cinta-ciclos-anio {
+  flex-shrink: 0;
+  padding: 0 12px 0 4px;
+  font-size: 15px;
+  font-weight: 700;
+  color: #222;
+}

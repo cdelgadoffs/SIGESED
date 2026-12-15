@@ -10,6 +10,7 @@ import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import ListaExpandible from '../base/ListaExpandible.jsx';
 import OpcionesRegistro from './OpcionesRegistro.jsx';
 import VistaPreviaKardex from './VistaPreviaKardex.jsx';
+import { veVistaPreviaKardex } from '../../utils/permisos.js';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
@@ -35,7 +36,8 @@ export default function KardexEstudiante() {
 function Kardex({ alumno }) {
   const { GRUPOS, KARDEX, MATERIAS, PROGRAMAS_EDUCATIVOS, MODALIDADES, TIEMPOS, eliminarCalificacionKardex, seleccionarCiclo } = useRegistros();
   const { abrirEdicionRegistro, sidebar3Abierto, abrirEvaluacion } = useUI();
-  const { puede } = useAuth();
+  const { puede, rolesSesion, rolActivo } = useAuth();
+  const verPrevia = veVistaPreviaKardex(rolesSesion.filter(rolActivo));
   const puedeEditar = puede('kardex', 'editar');
   const corrigeCiclo = puede('evaluaciones', 'propio');
   const { contenedorRef, thumb, onScroll, onArrastrarThumb } = useScrollbarPersonalizada();
@@ -96,7 +98,7 @@ function Kardex({ alumno }) {
               />
             </div>
           )}
-          <PdfPendientes alumno={alumno} grupo={grupo} kardex={kardex} />
+          {puede('kardex', 'editar') && <PdfPendientes alumno={alumno} grupo={grupo} kardex={kardex} />}
         </div>
         <div className="widget-kardex-estudiante-tabla-wrap">
           <div className="widget-kardex-estudiante-tabla" ref={contenedorRef} onScroll={onScroll}>
@@ -180,7 +182,7 @@ function Kardex({ alumno }) {
           )}
         </div>
       </section>
-      {!sidebar3Abierto && (previaOculta ? (
+      {verPrevia && !sidebar3Abierto && (previaOculta ? (
         <button type="button" className="widget-kardex-estudiante-pestana" title="Mostrar vista previa" onClick={() => setPreviaOculta(false)}>
           <i className="ri-arrow-left-s-line" aria-hidden="true" />
           <span>Vista previa</span>

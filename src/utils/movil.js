@@ -16,10 +16,9 @@ export const MODULOS_SOLO_ESCRITORIO = [
 
 export const SECCIONES_ESTUDIANTE = [
   { id: 'inicio', etiqueta: 'Inicio', icono: 'ri-home-4-line', siempre: true },
-  { id: 'horarios', etiqueta: 'Clases', icono: 'ri-time-line', detalle: 'Tus clases de hoy y de la semana' },
+  { id: 'horarios', etiqueta: 'Clases', icono: 'ri-time-line', detalle: 'Tus clases, tu asistencia y su registro' },
   { id: 'planTrabajo', etiqueta: 'Avance', icono: 'ri-task-line', detalle: 'Lo que llevas entregado en cada materia' },
-  { id: 'asistencia', etiqueta: 'Asistencia', icono: 'ri-calendar-check-line', detalle: 'Tu asistencia por clase' },
-  { id: 'kardex', etiqueta: 'Boletas', icono: 'ri-medal-line', detalle: 'Tus boletas de calificaciones' },
+  { id: 'kardex', etiqueta: 'Boletas', icono: 'ri-file-list-3-line', detalle: 'Tus boletas de calificaciones' },
 ];
 
 export function avisoEspacio(espacio, carga) {

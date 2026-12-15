@@ -3,6 +3,7 @@ import BotonS from '../base/BotonS.jsx';
 import Checkbox from '../base/Checkbox.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
+import { useAuth } from '../../context/AuthContext.jsx';
 import { filtrarEstudiantes, nombreCompleto, nombreDeCatalogo, registroActivo, segunEstado } from '../../utils/registros.js';
 import { ALTO_HOJA_KARDEX, ANCHO_HOJA_KARDEX, documentoKardex } from '../../utils/kardex.js';
 import { imprimirDocumento } from '../../utils/impresion.js';
@@ -21,6 +22,8 @@ export default function VistaPreviaKardex({ onCerrar = null }) {
   const [escala, setEscala] = useState(0);
   const [altoDocumento, setAltoDocumento] = useState(ALTO_HOJA_KARDEX);
   const [incluirFirma, setIncluirFirma] = useState(true);
+  const { puede } = useAuth();
+  const coordina = puede('kardex', 'editar');
   const alumno = registroActivo(segunEstado(filtrarEstudiantes(ESTUDIANTES, GRUPOS, terminoBusqueda), filtroEstado), registroSeleccionadoId);
   const kardex = alumno ? KARDEX.find((k) => k.estudianteId === alumno.id) : null;
 
@@ -83,8 +86,8 @@ export default function VistaPreviaKardex({ onCerrar = null }) {
     <div className="widget-vista-previa-kardex">
       {onCerrar && (
         <header className="widget-vista-previa-kardex-cabecera">
-          <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Firma de conformidad" />
-          <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>
+          {coordina && <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Firma de conformidad" />}
+          {coordina && <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>}
           <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}><i className="ri-printer-line" /> Imprimir / PDF</BotonS>
           <button type="button" className="widget-vista-previa-kardex-cerrar" title="Ocultar vista previa" onClick={onCerrar}>
             <i className="ri-close-line" aria-hidden="true" />
@@ -92,8 +95,8 @@ export default function VistaPreviaKardex({ onCerrar = null }) {
         </header>
       )}
       {!onCerrar && <div className="widget-vista-previa-kardex-acciones">
-        <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Incluir firma de conformidad" />
-        <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>
+        {coordina && <Checkbox checked={incluirFirma} onChange={setIncluirFirma} label="Incluir firma de conformidad" />}
+        {coordina && <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>}
         <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}><i className="ri-printer-line" /> Imprimir / PDF</BotonS>
       </div>}
       <div className="widget-vista-previa-kardex-zona">

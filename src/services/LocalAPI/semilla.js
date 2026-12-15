@@ -23,12 +23,12 @@ export const CATALOGOS_SEMILLA = {
   ],
   roles: [
     { id: 'administrador-ti', nombre: 'Administrador TI', maximo: 1, asignacion: 'entra-id', permisos: { '*': 'editar' } },
-    { id: 'director', nombre: 'Director Administrativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
+    { id: 'director', nombre: 'Director Administrativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', planTrabajo: 'ninguno', evaluaciones: 'ninguno', asistencia: 'ninguno', bitacora: 'ver' } },
     { id: 'coordinador-educativo', nombre: 'Coordinador educativo', maximo: 1, asignacion: 'registro', permisos: { '*': 'editar' } },
-    { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: 1, asignacion: 'registro', acciones: ['estudiantes.crear', 'estudiantes.editar', 'estudiantes.estado'], permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', planTrabajo: 'ninguno', cursos: 'ninguno', bitacora: 'editar' } },
+    { id: 'administrador-escolar', nombre: 'Administrador escolar', maximo: 1, asignacion: 'registro', acciones: ['estudiantes.crear', 'estudiantes.editar', 'estudiantes.estado'], permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', planTrabajo: 'ninguno', cursos: 'ninguno', panelControl: 'ninguno', bitacora: 'editar' } },
     { id: 'docente', nombre: 'Docente', maximo: null, asignacion: 'registro', permisos: { inicio: 'ver', horarios: 'ver', evaluaciones: 'propio', bitacora: 'editar', planTrabajo: 'propio' } },
     { id: 'estudiante', nombre: 'Estudiante', maximo: null, asignacion: 'google-estudiante', permisos: { horarios: 'propio', planTrabajo: 'propio', asistencia: 'propio', kardex: 'propio' } },
-    { id: 'secretario', nombre: 'Secretario', maximo: null, asignacion: 'registro', permisos: { '*': 'ver', inicio: 'ninguno', planEstudios: 'ninguno', bitacora: 'ninguno' } },
+    { id: 'secretario', nombre: 'Secretario', maximo: null, asignacion: 'registro', permisos: { '*': 'ninguno', horarios: 'ver', evaluaciones: 'ver' } },
   ],
   programasEducativos: [
     { id: 'bachillerato', nombre: 'Bachillerato' },

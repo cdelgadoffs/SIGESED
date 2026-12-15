@@ -7,14 +7,15 @@ import { useUI } from '../../context/UIContext.jsx';
 
 const ITEMS_PANEL_CONTROL = [
   { id: 'plantel', label: 'Datos del plantel', Panel: DatosPlantel, modulo: 'panelControl', nivel: 'editar' },
-  { id: 'calendarizacion', label: 'Calendarización anual', Panel: CalendarizacionAnual, modulo: 'panelControl' },
-  { id: 'respaldos', label: 'Respaldos', Panel: Respaldos, roles: ['administrador-ti', 'coordinador-educativo'] },
+  { id: 'calendarizacion', label: 'Calendarización anual', Panel: CalendarizacionAnual, roles: ['administrador-ti', 'coordinador-educativo'] },
+  { id: 'respaldos', label: 'Respaldos', Panel: Respaldos, roles: ['administrador-ti'] },
 ];
 
 export default function MenuPanelControl() {
   const { panelControlActivo, setPanelControlActivo } = useUI();
-  const { rolesSesion, puede } = useAuth();
-  const items = ITEMS_PANEL_CONTROL.filter((i) => (!i.roles || i.roles.some((r) => rolesSesion.includes(r))) && (!i.modulo || puede(i.modulo, i.nivel)));
+  const { rolesSesion, rolActivo, puede } = useAuth();
+  const vigentes = rolesSesion.filter(rolActivo);
+  const items = ITEMS_PANEL_CONTROL.filter((i) => (!i.roles || i.roles.some((r) => vigentes.includes(r))) && (!i.modulo || puede(i.modulo, i.nivel)));
   const activo = items.find((i) => i.id === panelControlActivo);
 
   if (activo) {

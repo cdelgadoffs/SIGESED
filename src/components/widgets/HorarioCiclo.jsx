@@ -4,6 +4,7 @@ import BadgeDinamico from '../base/BadgeDinamico.jsx';
 import BotonS from '../base/BotonS.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useAuth } from '../../context/AuthContext.jsx';
+import { imprimeHorarios, imprimePersonalizados } from '../../utils/permisos.js';
 import { useUI } from '../../context/UIContext.jsx';
 import { horasDeModalidad, inscripcionDe, personalizadasDe, tipoHorario } from '../../utils/inscripciones.js';
 import { COLORES_DIA, DIAS_POR_TIPO, bloquesDe, documentoHorarios, tieneDisenoHorario, tinte } from '../../utils/horarioEscolar.js';
@@ -90,7 +91,9 @@ function Rejilla({ hoja }) {
 export default function HorarioCiclo() {
   const { CICLOS, cicloActivoId, GRUPOS, MODALIDADES, MATERIAS, HORAS_CLASE, PERSONAL, ESTUDIANTES, INSCRIPCIONES, PLANTEL, CARGA } = useRegistros();
   const { setVistaActual } = useUI();
-  const { puede } = useAuth();
+  const { puede, rolesSesion, rolActivo } = useAuth();
+  const imprime = imprimeHorarios(rolesSesion.filter(rolActivo));
+  const imprimeEspeciales = imprimePersonalizados(rolesSesion.filter(rolActivo));
   const iframeRef = useRef(null);
   const [documento, setDocumento] = useState(null);
   const [impresiones, setImpresiones] = useState(0);
@@ -117,7 +120,7 @@ export default function HorarioCiclo() {
     return nuevo;
   });
   const nombreDe = (e) => (e.alumnos ? `${e.grupo.nombre} · Personalizado` : e.grupo.nombre);
-  const imprimibles = grupos.filter(({ grupo, materias }) => materias.length > 0 && tieneDisenoHorario(tipoHorario(grupo, MODALIDADES)));
+  const imprimibles = !imprime ? [] : grupos.filter((entrada) => imprimeEspeciales || !entrada.nombres).filter(({ grupo, materias }) => materias.length > 0 && tieneDisenoHorario(tipoHorario(grupo, MODALIDADES)));
 
   function hojaDe({ grupo, materias, alumnos, nombres }) {
     const asignaciones = materias.map((m) => {

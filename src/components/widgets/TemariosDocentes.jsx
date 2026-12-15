@@ -1,7 +1,7 @@
 import { useRef, useState } from 'react';
 import BotonS from '../base/BotonS.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
-import { esSoloDocente } from '../../utils/permisos.js';
+import { esSoloDocente, imprimeTemarios } from '../../utils/permisos.js';
 import { useAuth } from '../../context/AuthContext.jsx';
 import { useScrollbarPersonalizada } from '../../hooks/useScrollbarPersonalizada.js';
 import { nombreCompleto, nombreDeCatalogo, ordenarPorTexto } from '../../utils/registros.js';
@@ -80,9 +80,11 @@ export default function TemariosDocentes() {
                 <h3>{nombreCompleto(d)}</h3>
                 <span>{`${grupos.length} ${grupos.length === 1 ? 'grupo' : 'grupos'} · ${grupos.reduce((n, g) => n + g.materias.length, 0)} materias`}</span>
               </div>
-              <BotonS variant="claro" disabled={!disponible} onClick={() => generar(d, grupos)}>
-                <i className="ri-file-pdf-2-line" /> PDF
-              </BotonS>
+              {imprimeTemarios(rolesSesion.filter(rolActivo)) && (
+                <BotonS variant="claro" disabled={!disponible} onClick={() => generar(d, grupos)}>
+                  <i className="ri-file-pdf-2-line" /> PDF
+                </BotonS>
+              )}
             </div>
             {grupos.map((g) => (
               <div key={g.grupo.id} className="widget-temarios-docentes-grupo">

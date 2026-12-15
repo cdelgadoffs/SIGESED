@@ -6,7 +6,7 @@ import { fechaLarga } from '../../utils/fechas.js';
 import '../../styles/widgets/ReportesEstudiante.css';
 
 export default function ReportesEstudiante() {
-  const { ESTUDIANTES, GRUPOS, REPORTES, TIPOS_REPORTE, CARGA } = useRegistros();
+  const { ESTUDIANTES, GRUPOS, REPORTES, TIPOS_REPORTE, CARGA, cicloActivoId } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, filtroEstado } = useUI();
   const alumno = registroActivo(segunEstado(filtrarEstudiantes(ESTUDIANTES, GRUPOS, terminoBusqueda), filtroEstado), registroSeleccionadoId);
 
@@ -14,10 +14,10 @@ export default function ReportesEstudiante() {
     return <p className="widget-reportes-estudiante-mensaje">Elige un estudiante de la lista para ver su bitácora.</p>;
   }
 
-  const reportes = REPORTES.filter((r) => r.estudianteId === alumno.id);
+  const reportes = REPORTES.filter((r) => r.estudianteId === alumno.id && r.cicloId === cicloActivoId);
 
   let vacio = null;
-  if (reportes.length === 0) vacio = CARGA.reportes.cargando ? 'Cargando…' : 'Sin reportes registrados.';
+  if (reportes.length === 0) vacio = CARGA.reportes.cargando ? 'Cargando…' : (cicloActivoId ? `Sin reportes en el ciclo ${cicloActivoId}.` : 'Sin reportes registrados.');
 
   return (
     <div className="widget-reportes-estudiante">
@@ -26,7 +26,7 @@ export default function ReportesEstudiante() {
         <BadgeDinamico texto={alumno.matricula} icono="ri-id-card-line" tono="gris" title="Matrícula" />
       </div>
       <div className="widget-reportes-estudiante-subtitulo">
-        Reportes generales · {reportes.length} {reportes.length === 1 ? 'reporte' : 'reportes'}
+        {cicloActivoId ? `Ciclo ${cicloActivoId}` : 'Reportes generales'} · {reportes.length} {reportes.length === 1 ? 'reporte' : 'reportes'}
       </div>
       {vacio && <p className="widget-reportes-estudiante-vacio">{vacio}</p>}
       <ul className="widget-reportes-estudiante-lista">
