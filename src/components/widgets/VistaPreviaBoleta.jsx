@@ -16,8 +16,9 @@ import '../../styles/widgets/VistaPreviaBoleta.css';
 const ESPACIO_LEMA = 90;
 
 function Boleta() {
-  const { ESTUDIANTES, GRUPOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, PLANTEL, cicloActivoId } = useRegistros();
+  const { ESTUDIANTES, GRUPOS, PROGRAMAS_EDUCATIVOS, EVALUACIONES, KARDEX, MATERIAS, INSCRIPCIONES, PLANTEL, cicloActivoId } = useRegistros();
   const { terminoBusqueda, registroSeleccionadoId, filtroEstado } = useUI();
+  const { puede } = useAuth();
   const iframeRef = useRef(null);
   const { contenedorRef: marcoRef, thumb, onScroll, onArrastrarThumb } = useScrollbarPersonalizada();
   const [escala, setEscala] = useState(0);
@@ -42,7 +43,7 @@ function Boleta() {
 
   const documento = documentoBoleta({
     ...datosBoleta({
-      alumno, cicloId: cicloActivoId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL,
+      alumno, cicloId: cicloActivoId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, GRUPOS, PROGRAMAS_EDUCATIVOS,
       logoIzquierdo: new URL(logoIcom, window.location.href).href,
       logoDerecho: new URL(logo55, window.location.href).href,
     }),
@@ -54,13 +55,15 @@ function Boleta() {
     if (!doc) return;
     const boleta = doc.getElementById('boleta');
     const lema = doc.querySelector('#boleta .lema');
-    const contenido = boleta ? boleta.getBoundingClientRect().bottom + (lema?.offsetHeight ?? 0) + ESPACIO_LEMA : ALTO_HOJA;
+    const notas = doc.querySelector('#boleta .notas');
+    const contenido = boleta ? boleta.getBoundingClientRect().bottom + (lema?.offsetHeight ?? 0) + (notas?.offsetHeight ?? 0) + ESPACIO_LEMA : ALTO_HOJA;
     setAltoDocumento(Math.max(ALTO_HOJA, Math.ceil(contenido)));
   }
 
   return (
     <div className="widget-vista-previa-boleta">
       <div className="widget-vista-previa-boleta-acciones">
+        {puede('evaluaciones', 'editar') && <BotonS variant="claro" disabled><i className="ri-mail-send-line" /> Enviar por correo</BotonS>}
         <BotonS variant="claro" onClick={() => imprimirDocumento(iframeRef.current?.contentWindow)}>Imprimir / PDF</BotonS>
       </div>
       <div className="widget-vista-previa-boleta-zona">

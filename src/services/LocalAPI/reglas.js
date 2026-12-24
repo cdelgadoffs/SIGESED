@@ -6,6 +6,7 @@ const NIVELES = { ninguno: 0, ver: 1, propio: 2, editar: 3 };
 const RE_GMAIL = /^(?=[a-z0-9.]{6,35}@)[a-z0-9]+(\.[a-z0-9]+)*@gmail\.com$/;
 const RE_TELEFONO = /^\d{10}$/;
 const RE_CORREO = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+const RE_CCT = /^\d{2}[A-Z]{3}\d{4}[A-Z]$/;
 
 const CAMPOS_PERSONA = {
   nombre: { etiqueta: 'Nombre(s)', requerido: true, max: 100, capitalizar: true },
@@ -22,6 +23,8 @@ const ESPECIFICACIONES = {
     municipio: { etiqueta: 'Municipio', requerido: true, max: 100 },
     telefono: { etiqueta: 'Teléfono', formato: RE_TELEFONO, mensajeFormato: 'El teléfono debe tener 10 dígitos.' },
     domicilio: { etiqueta: 'Domicilio', max: 250 },
+    acuerdo: { etiqueta: 'No. de acuerdo', max: 50, mayusculas: true, colapsar: true },
+    cct: { etiqueta: 'C.C.T.', mayusculas: true, formato: RE_CCT, mensajeFormato: 'El C.C.T. debe tener 2 dígitos, 3 letras, 4 dígitos y 1 letra (ej. 09PBT0780Z).' },
   },
   grupo: {
     nombre: { etiqueta: 'Nombre del grupo', requerido: true, max: 100, colapsar: true, mayusculas: true },
@@ -640,7 +643,7 @@ const MAX_OBSERVACIONES = 1000;
 export function prepararEvaluacion(datos, permitidas) {
   if (!datos || typeof datos !== 'object') throw falla('Faltan los datos de la evaluación.');
   const { calificaciones, observaciones = '' } = datos;
-  if (!Array.isArray(calificaciones) || calificaciones.length === 0) throw falla('Asigna al menos una materia con su calificación.');
+  if (!Array.isArray(calificaciones)) throw falla('Las calificaciones deben ser una lista.');
   const delPrograma = permitidas;
   const porMateria = new Map();
   const motivos = new Map();
@@ -671,7 +674,7 @@ export function idEvaluacion(cicloId, estudianteId) {
 export function conPromedio(evaluacion, materiasInscritas) {
   const suma = evaluacion.calificaciones.reduce((total, c) => total + c.calificacion, 0);
   const materias = Math.max(materiasInscritas, evaluacion.calificaciones.length);
-  return { ...evaluacion, promedio: suma / materias };
+  return { ...evaluacion, promedio: materias ? suma / materias : 0 };
 }
 
 const comparar = (a = '', b = '') => a.localeCompare(b, 'es', { sensitivity: 'base' });

@@ -41,9 +41,11 @@ Todas las operaciones son asíncronas. Los datos viajan como JSON. Los errores t
 | `municipio` | string | 1–100. |
 | `telefono` | string | Opcional, 10 dígitos. |
 | `domicilio` | string | Opcional, máx. 250. |
+| `acuerdo` | string | Opcional, máx. 50, en mayúsculas. Número de acuerdo ante la SEP (ej. «11FT539»). Aparece en la boleta. |
+| `cct` | string | Opcional, Clave de Centro de Trabajo: 2 dígitos, 3 letras, 4 dígitos y 1 letra, en mayúsculas (ej. «09PBT0780Z»). Aparece en la boleta. |
 | `version`, `creadoEn`, `creadoPor`, `modificadoEn` | | |
 
-Decisión del usuario: el plantel solo lleva esos campos (se quitaron CCT, nivel educativo y turno, y sus catálogos). Al guardarlo se reemplaza con los datos completos; los campos anteriores se descartan.
+Decisión del usuario: el plantel solo lleva esos campos (se quitaron nivel educativo y turno, y sus catálogos; el CCT volvió, opcional y solo como dato de la boleta, junto con el número de acuerdo). Al guardarlo se reemplaza con los datos completos; los campos anteriores se descartan.
 
 ### Grupo
 | Campo | Tipo | Notas |
@@ -137,7 +139,7 @@ Se puede guardar incompleta (menos de 3 materias, sin docente o sin horario): lo
 | `id` | string | `<cicloId>:<estudianteId>`: hay **una evaluación por estudiante y ciclo**. |
 | `estudianteId` | string | Estudiante existente. |
 | `cicloId` | string | Ciclo existente. |
-| `calificaciones` | `{ materia, calificacion }[]` | `materia`: `id` de una materia **inscrita por el grupo del estudiante en ese ciclo**, sin repetidos, en el orden del catálogo. `calificacion`: entero 5–10. **Al menos una.** |
+| `calificaciones` | `{ materia, calificacion }[]` | `materia`: `id` de una materia **inscrita por el grupo del estudiante en ese ciclo**, sin repetidos, en el orden del catálogo. `calificacion`: entero 5–10. Puede ir **vacía**: las materias inscritas sin calificación son **NP** (boleta toda en NP, promedio 0). |
 | `observaciones` | string | Opcional, máx. 1000. |
 | `promedio` | number | **Derivado al leer**, sin redondear; nunca se guarda. Se divide entre **todas las materias inscritas** por el grupo del estudiante en el ciclo, menos las que el estudiante **ya tenía acreditadas** fuera de este ciclo (no se califican aquí; la boleta las muestra como «Registrada en kárdex»), y cada materia inscrita sin calificación (NP) **cuenta como 0** (decisión del usuario). |
 | `version`, `creadoEn`, `creadoPor`, `modificadoEn` | | |

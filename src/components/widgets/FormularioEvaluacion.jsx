@@ -80,7 +80,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
 
   const marcadas = materias.filter((m) => m.id in form.calificaciones);
   const fueraDeRango = marcadas.some((m) => form.calificaciones[m.id] !== '' && !calificacionValida(form.calificaciones[m.id]));
-  const completas = marcadas.length > 0 && marcadas.every((m) => calificacionValida(form.calificaciones[m.id]));
+  const completas = marcadas.every((m) => calificacionValida(form.calificaciones[m.id]));
   const sugeridaDeMateria = (id) => sugeridas.get(id) ?? null;
   const difiere = (id) => {
     const sugerida = sugeridaDeMateria(id);
@@ -90,7 +90,7 @@ function Captura({ alumno, cicloId, evaluacion, materias, acreditadas, ajenas, s
   };
   const pideMotivo = (id) => !ajenas.has(id) && difiere(id);
   const faltanMotivos = marcadas.filter((m) => pideMotivo(m.id) && form.calificaciones[m.id] !== base.calificaciones[m.id] && !(motivos[m.id] ?? '').trim());
-  const puedeConfirmar = restaurado && completas && faltanMotivos.length === 0 && !igual(form, base) && !ocupado;
+  const puedeConfirmar = restaurado && completas && faltanMotivos.length === 0 && (!evaluacion || !igual(form, base)) && !ocupado;
 
   async function confirmar() {
     setOcupado(true);

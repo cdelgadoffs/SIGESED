@@ -5,9 +5,9 @@ import MarcoFormulario from '../../components/widgets/MarcoFormulario.jsx';
 import { useRegistros } from '../../context/RegistrosContext.jsx';
 import { useUI } from '../../context/UIContext.jsx';
 import { useFormularioRegistro } from '../../hooks/useFormularioRegistro.js';
-import { esTelefono, MENSAJES_FORMATO } from '../../utils/validaciones.js';
+import { esCct, esTelefono, MENSAJES_FORMATO } from '../../utils/validaciones.js';
 
-const VACIO = { institucion: '', nombre: '', municipio: '', telefono: '', domicilio: '' };
+const VACIO = { institucion: '', nombre: '', municipio: '', telefono: '', domicilio: '', acuerdo: '', cct: '' };
 const CLAVE_BORRADOR = 'datosPlantel';
 
 export default function DatosPlantel() {
@@ -36,6 +36,7 @@ export default function DatosPlantel() {
 
   const errores = {
     telefono: form.telefono && !esTelefono(form.telefono) ? MENSAJES_FORMATO.telefono : null,
+    cct: form.cct && !esCct(form.cct) ? MENSAJES_FORMATO.cct : null,
   };
   const completo = form.institucion.trim() && form.nombre.trim() && form.municipio.trim();
   const puedeConfirmar = !!completo && !Object.values(errores).some(Boolean) && !ocupado;
@@ -81,6 +82,12 @@ export default function DatosPlantel() {
       </CampoFormulario>
       <CampoFormulario etiqueta="Domicilio">
         <CampoTexto value={form.domicilio} onChange={(v) => cambiar('domicilio', v)} placeholder="Calle, número y colonia" />
+      </CampoFormulario>
+      <CampoFormulario etiqueta="No. de acuerdo" medio>
+        <CampoTexto value={form.acuerdo} onChange={(v) => cambiar('acuerdo', v.toUpperCase())} placeholder="11FT539" />
+      </CampoFormulario>
+      <CampoFormulario etiqueta="C.C.T." medio error={errores.cct}>
+        <CampoTexto value={form.cct} onChange={(v) => cambiar('cct', v.toUpperCase().replace(/\s/g, ''))} placeholder="09PBT0780Z" />
       </CampoFormulario>
     </MarcoFormulario>
   );

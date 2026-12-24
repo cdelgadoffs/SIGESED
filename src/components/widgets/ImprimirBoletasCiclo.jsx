@@ -8,7 +8,7 @@ import logo55 from '../../assets/55.jpg';
 import '../../styles/widgets/ImprimirBoletasCiclo.css';
 
 export default function ImprimirBoletasCiclo({ exigirCompletas = false }) {
-  const { ESTUDIANTES, EVALUACIONES, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, cicloActivoId } = useRegistros();
+  const { ESTUDIANTES, GRUPOS, PROGRAMAS_EDUCATIVOS, EVALUACIONES, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, cicloActivoId } = useRegistros();
   const iframeRef = useRef(null);
   if (!cicloActivoId) return null;
   const boletas = boletasDelCiclo(ESTUDIANTES, EVALUACIONES, cicloActivoId);
@@ -20,7 +20,7 @@ export default function ImprimirBoletasCiclo({ exigirCompletas = false }) {
     const logoIzquierdo = new URL(logoIcom, window.location.href).href;
     const logoDerecho = new URL(logo55, window.location.href).href;
     const documento = documentoBoletas(
-      boletas.map(({ alumno, evaluacion }) => datosBoleta({ alumno, cicloId: cicloActivoId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, logoIzquierdo, logoDerecho })),
+      boletas.map(({ alumno, evaluacion }) => datosBoleta({ alumno, cicloId: cicloActivoId, evaluacion, MATERIAS, INSCRIPCIONES, KARDEX, PLANTEL, GRUPOS, PROGRAMAS_EDUCATIVOS, logoIzquierdo, logoDerecho })),
       `Boletas_${cicloActivoId}`,
     );
     iframe.onload = () => {
