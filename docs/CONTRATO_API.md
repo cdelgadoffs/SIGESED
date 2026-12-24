@@ -296,6 +296,23 @@ Rol `estudiante` del catálogo `roles` (`asignacion: 'google-estudiante'`: no se
 |---|---|---|
 | `miEspacioEstudiante()` | `{ estudiante: { id, nombre, grupo }, ciclo: { id, estado, cerrado, semanaActual } \| null, clases, calificaciones }` | Solo rol `estudiante` y estudiante activo (`PERMISO_DENEGADO`). `ciclo`: el ciclo **iniciado** más reciente que ya comenzó. `clases` sale de su inscripción del ciclo (si tiene horario personalizado, solo ese): `{ materia, docente, horario: [{ dia, hora, inicio, fin }], avance }`; `docente` es el segundo nombre de pila (o el único) y el apellido paterno. `avance` por criterio: `{ criterio, tipo, casillas: [{ numero, semana, estado }] }` con `estado` `entregada`, `justificada`, `sin-entrega` (incluida la automática al vencer el plazo), `pendiente` o `st`; el examen, `{ criterio, tipo: 'examen', examen: null \| { presento, calificacion } }` con la calificación sobre 10 con 2 decimales (aciertos ÷ preguntas × 10), solo cuando ya se capturó. `calificaciones`: `null` mientras su acta del ciclo no esté guardada o el ciclo no esté **concluido** (cerrado); después, `[{ materia, calificacion \| null }]` (null = NP) de las materias inscritas en ese ciclo. |
 
+## Asistencia general (primera entrega; datos en Google Sheets)
+
+Pestaña `Asistencia AAAA-N` de la hoja (columnas `tipo` —`ingreso` | `clase`—, `fecha`, `estudianteId`, `matricula`, `alumno`, `grupoId`, `materia`, `docenteId`, `estatus` —`asistencia` | `retardo`—, `confirmacion` —`pendiente` | `confirmada` | `denegada`—, `solicitadoEn`, `confirmadoPor`, `confirmadoEn`, `manual`, `motivo`). Reglas en el registro único `asistencia` de la base: `{ protocoloIngreso: boolean, desde: 'AAAA-MM-DD' }` (`desde` = primer día en que se contaron faltas).
+
+| Operación | Quién | Reglas |
+|---|---|---|
+| `obtenerReglasAsistencia()` | sesión | Devuelve `{ protocoloIngreso, desde }`. |
+| `cambiarProtocoloAsistencia(activo)` | Administrador TI | Enciende o apaga el protocolo de ingreso y salida; deja rastro `modificadoPorTI`. |
+| `registrarIngreso()` | estudiante | Ciclo en curso, sin asueto, protocolo activo y con clases hoy. Ventana desde el inicio de su primera clase: minutos 0–15 `asistencia`, 16–30 `retardo`, después rechazado. Una vez por día. Queda `pendiente` hasta que un docente confirme su asistencia de clase. |
+| `solicitarAsistencia(materia)` | estudiante | Con protocolo activo exige el ingreso del día. Ventana desde el inicio continuo de la clase (horas seguidas cuentan como una). El retardo de ingreso pasa a la primera clase del día. Una por clase y día. |
+| `confirmarAsistencias(cicloId, { grupoId, materia, docenteId, fecha, decisiones: [{ estudianteId, confirmar }] })` | docente de la clase (solo el día de la clase); Coordinación y TI (cualquier día) | Confirma o deniega; confirmar también confirma el ingreso del día. |
+| `registrarIngresoManual(cicloId, estudianteId, motivo)` | Coordinación y TI | Ingreso de hoy confirmado, `manual`, motivo obligatorio (máx. 300). |
+
+**Faltas (derivadas al leer):** cada sesión de una materia (sus días de clase en las semanas 1–6, sin asuetos, desde `desde`) que ya pasó sin asistencia **confirmada** es falta (también la denegada y la del día sin ingreso). Entran a `calificacionSugerida`: 3 faltas = NP y la falta anula los registros de ese día. Los retardos no suman faltas (ilustrativos). `listarPlanTrabajo` agrega `asistencia` (filas con el mismo alcance) y `protocoloIngreso`; `miEspacioEstudiante` agrega por clase `sesiones` (`{ fecha, estado }`: `asistencia`, `retardo`, `falta`, `denegada`, `pendiente`, `hoy`, `futura`) y `solicitudHoy`, y `asistencia: { protocoloIngreso, ingresoHoy }`.
+
+**Segunda entrega (pendiente):** salida anticipada (motivo y matrícula; menores, autorización del tutor —en local la marca Coordinación—), reporte automático en Bitácora al denegar con 0.5 menos en la sugerida y, con 2 reportes, solo la sugerida en el acta; resumen de escritorio por grupo.
+
 ## Errores
 
 | Código | Cuándo |

@@ -1330,3 +1330,71 @@ export function exigirPromedioMencion(promedio) {
     throw new ApiError('PROMEDIO_INSUFICIENTE', `La mención honorífica requiere promedio general de ${PROMEDIO_MENCION.toFixed(2)} o más.`);
   }
 }
+
+export const TOLERANCIA_ASISTENCIA = 15;
+export const LIMITE_RETARDO = 30;
+export const SEMANAS_CON_CLASE = 6;
+export const ASISTENCIA_PRESENTE = 'asistencia';
+export const ASISTENCIA_RETARDO = 'retardo';
+export const CONFIRMACION_PENDIENTE = 'pendiente';
+export const CONFIRMACION_CONFIRMADA = 'confirmada';
+export const CONFIRMACION_DENEGADA = 'denegada';
+
+export function minutosDeHora(hora) {
+  const [h, m] = String(hora ?? '').split(':').map(Number);
+  return h * 60 + m;
+}
+
+export function minutosAhora() {
+  const h = new Date();
+  return h.getHours() * 60 + h.getMinutes();
+}
+
+export function diaDeHoy() {
+  return new Date().getDay();
+}
+
+export function inicioContinuo(bloques, bloque) {
+  let inicio = bloque.inicio;
+  let previo = bloques.find((b) => b.fin === inicio);
+  while (previo) {
+    inicio = previo.inicio;
+    previo = bloques.find((b) => b.fin === inicio);
+  }
+  return inicio;
+}
+
+export function estatusPorVentana(inicio, minutos, etiqueta) {
+  const transcurridos = minutos - minutosDeHora(inicio);
+  if (transcurridos < 0) throw falla(`${etiqueta} se abre a las ${inicio}.`);
+  if (transcurridos <= TOLERANCIA_ASISTENCIA) return ASISTENCIA_PRESENTE;
+  if (transcurridos <= LIMITE_RETARDO) return ASISTENCIA_RETARDO;
+  throw falla(`${etiqueta} cerró a los ${LIMITE_RETARDO} minutos del inicio (${inicio}). Solo el docente puede cambiar tu estatus.`);
+}
+
+export function fechasDeSesion(dias, ciclo, desde) {
+  const asuetos = ciclo?.asuetos ?? [];
+  const conClase = new Set(dias);
+  return (ciclo?.semanas ?? [])
+    .filter((s) => s.numero <= SEMANAS_CON_CLASE)
+    .flatMap((s) => Array.from({ length: 7 }, (_, i) => aIso(aTiempo(s.inicio) + i * DIA_MS)))
+    .filter((f) => conClase.has(new Date(`${f}T00:00:00Z`).getUTCDay()) && !asuetos.includes(f) && (!desde || f >= desde));
+}
+
+export function asistenciaValida(fila) {
+  return fila.confirmacion === CONFIRMACION_CONFIRMADA && (fila.estatus === ASISTENCIA_PRESENTE || fila.estatus === ASISTENCIA_RETARDO);
+}
+
+export function faltasDeAlumno(fechas, filasClase, estudianteId, hoy) {
+  const asistidas = new Set(filasClase.filter((f) => f.estudianteId === estudianteId && asistenciaValida(f)).map((f) => f.fecha));
+  return fechas.filter((f) => f < hoy && !asistidas.has(f)).map((fecha) => ({ fecha }));
+}
+
+export function estadoDeSesion(fecha, filasClase, estudianteId, hoy) {
+  const fila = filasClase.find((f) => f.estudianteId === estudianteId && f.fecha === fecha);
+  if (fila && asistenciaValida(fila)) return fila.estatus;
+  if (fila?.confirmacion === CONFIRMACION_DENEGADA) return 'denegada';
+  if (fila?.confirmacion === CONFIRMACION_PENDIENTE && fecha === hoy) return 'pendiente';
+  if (fecha < hoy) return 'falta';
+  return fecha === hoy ? 'hoy' : 'futura';
+}

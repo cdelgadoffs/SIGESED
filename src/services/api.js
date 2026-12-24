@@ -61,4 +61,10 @@ export const {
   miEspacioEstudiante,
   programarCasilla,
   programarDiaEntrega,
+  obtenerReglasAsistencia,
+  cambiarProtocoloAsistencia,
+  registrarIngreso,
+  solicitarAsistencia,
+  registrarIngresoManual,
+  confirmarAsistencias,
 } = implementacion;

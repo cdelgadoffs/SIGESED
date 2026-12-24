@@ -1,22 +1,5 @@
-export const SEMANAS_DE_CLASE = 6;
 export const TOLERANCIA_MINUTOS = 15;
 export const RETARDO_MINUTOS = 30;
-
-function sumarDias(iso, dias) {
-  const fecha = new Date(`${iso}T00:00:00Z`);
-  fecha.setUTCDate(fecha.getUTCDate() + dias);
-  return fecha.toISOString().slice(0, 10);
-}
-
-export function sesionesDeClase(horario, ciclo, hoy) {
-  const dias = new Set(horario.map((h) => h.dia));
-  const asuetos = ciclo.asuetos ?? [];
-  return (ciclo.semanas ?? [])
-    .filter((s) => s.numero <= SEMANAS_DE_CLASE)
-    .flatMap((s) => Array.from({ length: 7 }, (_, i) => sumarDias(s.inicio, i)))
-    .filter((fecha) => dias.has(new Date(`${fecha}T00:00:00Z`).getUTCDay()) && !asuetos.includes(fecha))
-    .map((fecha) => ({ fecha, pasada: fecha < hoy, hoy: fecha === hoy }));
-}
 
 function minutos(hora) {
   const [h, m] = hora.split(':').map(Number);
@@ -30,3 +13,29 @@ export function ventanaAsistencia(inicio, ahora) {
   if (transcurridos <= RETARDO_MINUTOS) return { tipo: 'retardo', texto: 'Retardo', restan: RETARDO_MINUTOS - transcurridos };
   return { tipo: 'cerrado', texto: 'Cerrado' };
 }
+
+export function inicioDeBloque(bloques, bloque) {
+  let inicio = bloque.inicio;
+  let previo = bloques.find((b) => b.fin === inicio);
+  while (previo) {
+    inicio = previo.inicio;
+    previo = bloques.find((b) => b.fin === inicio);
+  }
+  return inicio;
+}
+
+export const TEXTO_SESION = {
+  asistencia: 'Asistencia',
+  retardo: 'Retardo',
+  falta: 'Falta',
+  denegada: 'Denegada por el docente',
+  pendiente: 'Pendiente de confirmar',
+  hoy: 'Hoy',
+  futura: 'Por venir',
+};
+
+export const TEXTO_CONFIRMACION = {
+  pendiente: 'Solicitud enviada: pendiente de que el docente la confirme.',
+  confirmada: 'Asistencia confirmada por el docente.',
+  denegada: 'El docente denegó tu asistencia.',
+};

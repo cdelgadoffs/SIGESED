@@ -16,13 +16,16 @@ import {
   validarFechaReporte, cicloDeFecha, ordenarReportes,
   prepararCalificacionKardex, validarMateriaKardexUnica, armarKardex, materiasAcreditadas, exigirNoAcreditadas, prepararMateriaManual,
   alcanceLectura, docenteDelPlan, exigirDocente, prepararCriterios, validarAlcanceCriterios, criteriosEfectivos, exigirCicloDelPlan, prepararEntregas, exigirAsistencia, semanaDeExamenes, exigirSemanaExamenes, calificacionSugerida, aplicarSugeridas, prepararSinTarea, exigirCasillaVigente, esJustificable, esEntregaProgramada, semanaInicioDe, exigirSemanasInicioFijas, rendimientoDe, avanzarCuatrimestre, exigirVentanaExamen, exigirExamenParaActa, SEMANA_CIERRE, CRITERIO_EXAMEN, plazosDeClase, prepararProgramacion, ALCANCE_GLOBAL,
+  minutosAhora, minutosDeHora, diaDeHoy, inicioContinuo, estatusPorVentana, fechasDeSesion, faltasDeAlumno, estadoDeSesion, CONFIRMACION_PENDIENTE, CONFIRMACION_CONFIRMADA, CONFIRMACION_DENEGADA, ASISTENCIA_RETARDO,
   filaReprobada, recuperacionesDe, cicloParaCurso, exigirCursoModificable, fechaDeCurso, folioSiguiente, prepararMencion, prepararCurso, cursoConDerivados, ordenarCursos,
 } from './reglas.js';
 import {
-  PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, COLUMNAS_REGISTROS, COLUMNAS_SIN_TAREA, COLUMNAS_PROGRAMACION, pestanaRegistros, pestanaSinTarea, pestanaProgramacion, leerPestana, escribirPestana,
+  PESTANA_CRITERIOS, COLUMNAS_CRITERIOS, COLUMNAS_REGISTROS, COLUMNAS_SIN_TAREA, COLUMNAS_PROGRAMACION, pestanaRegistros, pestanaSinTarea, pestanaProgramacion, leerPestana, escribirPestana, COLUMNAS_ASISTENCIA, pestanaAsistencia,
 } from './hojaPlanTrabajo.js';
 
 const CLAVE_PLANTEL = 'plantel';
+const CLAVE_ASISTENCIA = 'asistencia';
+const ROLES_COORDINACION = [ROL_ADMINISTRADOR_TI, 'coordinador-educativo'];
 
 async function exigirExistente(store, id, mensaje) {
   const registro = id ? await obtener(store, id) : null;
@@ -724,14 +727,25 @@ export async function revocarMencion(id) {
   return eliminar(STORE_MENCIONES, id, 'kardex');
 }
 
+async function leerReglasAsistencia() {
+  const guardado = await obtener(STORE_UNICOS, CLAVE_ASISTENCIA);
+  if (guardado) return guardado;
+  const nuevo = { clave: CLAVE_ASISTENCIA, protocoloIngreso: true, desde: hoyServidor() };
+  await guardar(STORE_UNICOS, nuevo);
+  return nuevo;
+}
+
 async function leerPlan(cicloId) {
-  const [criterios, registros, sinTarea, programacion] = await Promise.all([
+  const [criterios, registros, sinTarea, programacion, asistencia, reglasAsistencia, ciclos] = await Promise.all([
     leerPestana(PESTANA_CRITERIOS, COLUMNAS_CRITERIOS),
     cicloId ? leerPestana(pestanaRegistros(cicloId), COLUMNAS_REGISTROS) : [],
     cicloId ? leerPestana(pestanaSinTarea(cicloId), COLUMNAS_SIN_TAREA) : [],
     cicloId ? leerPestana(pestanaProgramacion(cicloId), COLUMNAS_PROGRAMACION) : [],
+    cicloId ? leerPestana(pestanaAsistencia(cicloId), COLUMNAS_ASISTENCIA) : [],
+    leerReglasAsistencia(),
+    listarCiclos(),
   ]);
-  return { criterios, registros, sinTarea, programacion };
+  return { criterios, registros, sinTarea, programacion, asistencia, reglasAsistencia, ciclo: ciclos.find((c) => c.id === cicloId) ?? null };
 }
 
 async function clasesDelCiclo(cicloId) {
@@ -740,7 +754,7 @@ async function clasesDelCiclo(cicloId) {
   const clases = new Map();
   delCiclo.forEach((i) => i.materias.filter((m) => m.docenteId).forEach((m) => {
     const id = `${i.grupoId}:${m.materia}:${m.docenteId}`;
-    if (!clases.has(id)) clases.set(id, { id, grupoId: i.grupoId, materia: m.materia, docenteId: m.docenteId, dias: [...new Set((m.horario ?? []).map((b) => b.dia))], alumnos: [] });
+    if (!clases.has(id)) clases.set(id, { id, grupoId: i.grupoId, materia: m.materia, docenteId: m.docenteId, dias: [...new Set((m.horario ?? []).map((b) => b.dia))], horario: m.horario ?? [], alumnos: [] });
   }));
   estudiantes.filter((e) => e.activo !== false).forEach((e) => {
     const propia = inscripcionDeEstudiante(delCiclo, cicloId, e);
@@ -763,8 +777,16 @@ function sugeridasDeClase(clase, plan, catalogos) {
     grupoId: clase.grupoId,
     materia: clase.materia,
     docenteId: clase.docenteId,
-    ...calificacionSugerida({ criterios, registros, sinTarea, estudianteId, estatusCatalogo: catalogos.estatusEntrega ?? [], faltas: [], faltasParaNP }),
+    ...calificacionSugerida({ criterios, registros, sinTarea, estudianteId, estatusCatalogo: catalogos.estatusEntrega ?? [], faltas: faltasDeClase(clase, plan, estudianteId), faltasParaNP }),
   }));
+}
+
+const asistenciaDeClase = (clase) => (f) => f.tipo === 'clase' && f.grupoId === clase.grupoId && f.materia === clase.materia;
+
+function faltasDeClase(clase, plan, estudianteId) {
+  if (!plan.ciclo || !plan.asistencia) return [];
+  const fechas = fechasDeSesion(clase.dias, plan.ciclo, plan.reglasAsistencia?.desde);
+  return faltasDeAlumno(fechas, plan.asistencia.filter(asistenciaDeClase(clase)), estudianteId, hoyServidor());
 }
 
 function plazosDe(clase, plan, ciclo) {
@@ -822,7 +844,7 @@ export async function listarPlanTrabajo(cicloId) {
   return {
     cicloId,
     criterios: plan.criterios.filter((f) => propio(f.docenteId)).map(({ docente, actualizado, ...f }) => ({ ...f, tipo: f.tipo || 'normal', cantidad: f.cantidad === '' ? null : f.cantidad, justificable: esJustificable(f), entregaProgramada: esEntregaProgramada(f), semanaInicio: semanaInicioDe(f) })),
-    clases: todasClases.filter((c) => propio(c.docenteId)).map(({ dias, ...c }) => ({ ...c, diaEntrega: plazos.get(c.id).dia, diaPersonalizado: plazos.get(c.id).diaPersonalizado })),
+    clases: todasClases.filter((c) => propio(c.docenteId)).map(({ dias, horario, ...c }) => ({ ...c, diaEntrega: plazos.get(c.id).dia, diaPersonalizado: plazos.get(c.id).diaPersonalizado })),
     programacion: todasClases.filter((c) => propio(c.docenteId)).flatMap((c) => plazos.get(c.id).casillas.map((p) => ({ docenteId: c.docenteId, grupoId: c.grupoId, materia: c.materia, ...p }))),
     registros: plan.registros.filter((r) => propio(r.docenteId))
       .map(({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos, fecha, capturadaPor }) => ({ docenteId, grupoId, materia, criterio, numero, estudianteId, estatus, aciertos: aciertos === '' ? null : aciertos, fecha, capturadaPor })),
@@ -830,6 +852,9 @@ export async function listarPlanTrabajo(cicloId) {
     sugeridas: sugeridas.filter((s) => propio(s.docenteId)),
     rendimiento: rendimientoDe(sugeridas.filter((s) => propio(s.docenteId))),
     bitacora,
+    asistencia: plan.asistencia.filter((f) => f.tipo === 'ingreso' || propio(f.docenteId))
+      .map(({ tipo, fecha, estudianteId, grupoId, materia, docenteId, estatus, confirmacion, solicitadoEn, manual, motivo }) => ({ tipo, fecha, estudianteId, grupoId, materia, docenteId, estatus, confirmacion, solicitadoEn, manual: !!manual, motivo })),
+    protocoloIngreso: plan.reglasAsistencia.protocoloIngreso !== false,
   };
 }
 
@@ -1004,12 +1029,148 @@ export async function miEspacioEstudiante() {
     const avance = m.docenteId
       ? avanceDelAlumno(criteriosEfectivos(plan.criterios, m.docenteId, m.materia), plazosDe(clase, plan, ciclo).casillas, plan.registros.filter(deClase(clase)), plan.sinTarea.filter(deClase(clase)), alumno.id, hoy)
       : [];
-    return { materia: m.materia, docente: nombreParaEstudiante(personal.find((p) => p.id === m.docenteId)), horario, avance };
+    const filasClase = plan.asistencia.filter(asistenciaDeClase(clase));
+    const sesiones = fechasDeSesion(clase.dias, ciclo, plan.reglasAsistencia.desde).map((fecha) => ({ fecha, estado: estadoDeSesion(fecha, filasClase, alumno.id, hoy) }));
+    const solicitudHoy = filasClase.find((f) => f.fecha === hoy && f.estudianteId === alumno.id);
+    return { materia: m.materia, docente: nombreParaEstudiante(personal.find((p) => p.id === m.docenteId)), horario, avance, sesiones, solicitudHoy: solicitudHoy ? { estatus: solicitudHoy.estatus, confirmacion: solicitudHoy.confirmacion } : null };
   });
+  const ingresoHoy = plan.asistencia.find((f) => f.tipo === 'ingreso' && f.fecha === hoy && f.estudianteId === alumno.id);
+  datos.asistencia = { protocoloIngreso: plan.reglasAsistencia.protocoloIngreso !== false, ingresoHoy: ingresoHoy ? { estatus: ingresoHoy.estatus, confirmacion: ingresoHoy.confirmacion } : null };
   const propias = (await clasesDelCiclo(ciclo.id)).filter((c) => c.alumnos.includes(alumno.id))
     .flatMap((c) => sugeridasDeClase(c, plan, catalogos)).filter((s) => s.estudianteId === alumno.id);
   const rendimiento = rendimientoDe(propias);
   datos.rendimiento = rendimiento ? { nivel: rendimiento.nivel } : null;
   datos.boletas = await boletasDelEstudiante(alumno, ciclos, inscripciones);
   return datos;
+}
+
+export async function obtenerReglasAsistencia() {
+  const { clave, ...reglas } = await leerReglasAsistencia();
+  return reglas;
+}
+
+export async function cambiarProtocoloAsistencia(activo) {
+  exigirRol(ROL_ADMINISTRADOR_TI, 'Solo el Administrador TI activa o desactiva el protocolo de ingreso y salida.');
+  if (typeof activo !== 'boolean') throw new ApiError('VALIDACION', 'Indica si el protocolo queda activo.');
+  const actual = await leerReglasAsistencia();
+  const nuevo = { ...actual, protocoloIngreso: activo, modificadoPorTI: { en: new Date().toISOString(), por: usuarioActual().id } };
+  await guardar(STORE_UNICOS, nuevo);
+  const { clave, ...reglas } = nuevo;
+  return reglas;
+}
+
+async function contextoDelEstudiante() {
+  const yo = exigirEstudiante();
+  const alumno = await obtener(STORE_ESTUDIANTES, yo);
+  if (!alumno || alumno.activo === false) throw new ApiError('PERMISO_DENEGADO', 'Tu registro de estudiante no está activo.');
+  const hoy = hoyServidor();
+  const [ciclos, inscripciones, catalogos] = await Promise.all([listarCiclos(), obtenerTodos(STORE_INSCRIPCIONES), listarCatalogos()]);
+  const ciclo = cicloDelEstudiante(ciclos, hoy);
+  if (!ciclo || ciclo.estado !== 'en-curso') throw new ApiError('VALIDACION', 'No hay un ciclo escolar en curso.');
+  if ((ciclo.asuetos ?? []).includes(hoy)) throw new ApiError('VALIDACION', 'Hoy es asueto: no hay clases.');
+  const inscripcion = inscripcionDeEstudiante(inscripciones.filter((i) => i.cicloId === ciclo.id), ciclo.id, alumno);
+  if (!inscripcion) throw new ApiError('VALIDACION', 'No tienes materias inscritas en el ciclo.');
+  const horas = new Map((catalogos.horasClase ?? []).map((h) => [h.id, h]));
+  const dia = diaDeHoy();
+  const bloquesHoy = inscripcion.materias.flatMap((m) => (m.horario ?? [])
+    .filter((b) => b.dia === dia)
+    .map((b) => ({ materia: m.materia, docenteId: m.docenteId, inicio: horas.get(b.hora)?.inicio ?? '', fin: horas.get(b.hora)?.fin ?? '' })))
+    .filter((b) => b.inicio)
+    .sort((a, b) => a.inicio.localeCompare(b.inicio));
+  return { alumno, hoy, ciclo, inscripcion, bloquesHoy };
+}
+
+function filaAsistencia(base, alumno, extra) {
+  return {
+    tipo: base.tipo, fecha: base.fecha, estudianteId: alumno.id, matricula: alumno.matricula ?? '', alumno: nombreDe(alumno),
+    grupoId: base.grupoId ?? '', materia: base.materia ?? '', docenteId: base.docenteId ?? '', estatus: base.estatus ?? '',
+    confirmacion: CONFIRMACION_PENDIENTE, solicitadoEn: new Date().toISOString(), confirmadoPor: '', confirmadoEn: '', manual: '', motivo: '',
+    ...extra,
+  };
+}
+
+async function agregarFilasAsistencia(cicloId, nuevas, reemplaza = () => false) {
+  const filas = await leerPestana(pestanaAsistencia(cicloId), COLUMNAS_ASISTENCIA);
+  await escribirPestana(pestanaAsistencia(cicloId), COLUMNAS_ASISTENCIA, [...filas.filter((f) => !reemplaza(f)), ...nuevas]);
+}
+
+export async function registrarIngreso() {
+  const { alumno, hoy, ciclo, inscripcion, bloquesHoy } = await contextoDelEstudiante();
+  const reglas = await leerReglasAsistencia();
+  if (reglas.protocoloIngreso === false) throw new ApiError('VALIDACION', 'El protocolo de ingreso al plantel no está activo.');
+  if (bloquesHoy.length === 0) throw new ApiError('VALIDACION', 'Hoy no tienes clases.');
+  const filas = await leerPestana(pestanaAsistencia(ciclo.id), COLUMNAS_ASISTENCIA);
+  if (filas.some((f) => f.tipo === 'ingreso' && f.fecha === hoy && f.estudianteId === alumno.id)) throw new ApiError('VALIDACION', 'Ya registraste tu ingreso de hoy.');
+  const primera = bloquesHoy[0];
+  const estatus = estatusPorVentana(primera.inicio, minutosAhora(), 'El registro de ingreso');
+  const fila = filaAsistencia({ tipo: 'ingreso', fecha: hoy, grupoId: inscripcion.grupoId, estatus }, alumno);
+  await agregarFilasAsistencia(ciclo.id, [fila]);
+  return { tipo: 'ingreso', fecha: hoy, estatus, confirmacion: fila.confirmacion };
+}
+
+export async function solicitarAsistencia(materia) {
+  const { alumno, hoy, ciclo, inscripcion, bloquesHoy } = await contextoDelEstudiante();
+  const reglas = await leerReglasAsistencia();
+  const propios = bloquesHoy.filter((b) => b.materia === materia);
+  if (propios.length === 0) throw new ApiError('VALIDACION', 'Esa materia no tiene clase hoy.');
+  const filas = await leerPestana(pestanaAsistencia(ciclo.id), COLUMNAS_ASISTENCIA);
+  const ingreso = filas.find((f) => f.tipo === 'ingreso' && f.fecha === hoy && f.estudianteId === alumno.id);
+  if (reglas.protocoloIngreso !== false && !ingreso) throw new ApiError('VALIDACION', 'Primero registra tu ingreso al plantel: sin él no se pasa lista en el día.');
+  if (filas.some((f) => f.tipo === 'clase' && f.fecha === hoy && f.estudianteId === alumno.id && f.materia === materia)) throw new ApiError('VALIDACION', 'Ya solicitaste tu asistencia de esta clase.');
+  const ahora = minutosAhora();
+  const actual = propios.find((b) => ahora >= minutosDeHora(b.inicio) && ahora < minutosDeHora(b.fin)) ?? propios.find((b) => ahora < minutosDeHora(b.inicio)) ?? propios[propios.length - 1];
+  const inicio = inicioContinuo(propios, actual);
+  let estatus = estatusPorVentana(inicio, ahora, 'El registro de asistencia');
+  if (ingreso?.estatus === ASISTENCIA_RETARDO && inicio === bloquesHoy[0].inicio) estatus = ASISTENCIA_RETARDO;
+  const fila = filaAsistencia({ tipo: 'clase', fecha: hoy, grupoId: inscripcion.grupoId, materia, docenteId: actual.docenteId, estatus }, alumno);
+  await agregarFilasAsistencia(ciclo.id, [fila]);
+  return { tipo: 'clase', fecha: hoy, materia, estatus, confirmacion: fila.confirmacion };
+}
+
+export async function registrarIngresoManual(cicloId, estudianteId, motivo) {
+  exigirRol(ROLES_COORDINACION, 'Solo Coordinación registra un ingreso a mano.');
+  const texto = String(motivo ?? '').trim();
+  if (!texto) throw new ApiError('VALIDACION', 'Escribe el motivo del registro manual.');
+  if (texto.length > 300) throw new ApiError('VALIDACION', 'El motivo admite hasta 300 caracteres.');
+  const ciclo = (await listarCiclos()).find((c) => c.id === cicloId);
+  if (!ciclo) throw new ApiError('NO_ENCONTRADO', 'El ciclo escolar no existe.');
+  const alumno = await obtener(STORE_ESTUDIANTES, estudianteId);
+  if (!alumno) throw new ApiError('NO_ENCONTRADO', 'El estudiante no existe.');
+  const hoy = hoyServidor();
+  const inscripcion = inscripcionDeEstudiante((await obtenerTodos(STORE_INSCRIPCIONES)).filter((i) => i.cicloId === cicloId), cicloId, alumno);
+  const fila = filaAsistencia({ tipo: 'ingreso', fecha: hoy, grupoId: inscripcion?.grupoId ?? '', estatus: 'asistencia' }, alumno, {
+    confirmacion: CONFIRMACION_CONFIRMADA, confirmadoPor: usuarioActual().id, confirmadoEn: new Date().toISOString(), manual: 'sí', motivo: texto,
+  });
+  await agregarFilasAsistencia(cicloId, [fila], (f) => f.tipo === 'ingreso' && f.fecha === hoy && f.estudianteId === estudianteId);
+  return { tipo: 'ingreso', fecha: hoy, estudianteId, confirmacion: CONFIRMACION_CONFIRMADA };
+}
+
+export async function confirmarAsistencias(cicloId, datos) {
+  const coordina = esSuperusuario() || (() => { try { exigirRol(ROLES_COORDINACION, ''); return true; } catch { return false; } })();
+  const ciclo = (await listarCiclos()).find((c) => c.id === cicloId);
+  if (!ciclo) throw new ApiError('NO_ENCONTRADO', 'El ciclo escolar no existe.');
+  const docente = coordina ? datos?.docenteId : docenteDelPlan(datos?.docenteId);
+  const clase = (await clasesDelCiclo(cicloId)).find((c) => c.grupoId === datos?.grupoId && c.materia === datos?.materia && c.docenteId === docente);
+  if (!clase) throw new ApiError('PERMISO_DENEGADO', 'El docente no imparte esa materia a ese grupo en el ciclo.');
+  const fecha = datos?.fecha;
+  if (!coordina && fecha !== hoyServidor()) throw new ApiError('VALIDACION', 'El docente confirma la asistencia solo el día de la clase; después, Coordinación.');
+  const decisiones = Array.isArray(datos?.decisiones) ? datos.decisiones : [];
+  if (decisiones.length === 0) throw new ApiError('VALIDACION', 'No hay asistencias por confirmar.');
+  const filas = await leerPestana(pestanaAsistencia(cicloId), COLUMNAS_ASISTENCIA);
+  const ahora = new Date().toISOString();
+  const yo = usuarioActual().id;
+  const porAlumno = new Map(decisiones.map((d) => [d.estudianteId, d.confirmar === true]));
+  const confirmados = new Set(decisiones.filter((d) => d.confirmar === true).map((d) => d.estudianteId));
+  const actualizadas = filas.map((f) => {
+    if (f.fecha !== fecha) return f;
+    if (f.tipo === 'clase' && asistenciaDeClase(clase)(f) && porAlumno.has(f.estudianteId)) {
+      return { ...f, confirmacion: porAlumno.get(f.estudianteId) ? CONFIRMACION_CONFIRMADA : CONFIRMACION_DENEGADA, confirmadoPor: yo, confirmadoEn: ahora };
+    }
+    if (f.tipo === 'ingreso' && confirmados.has(f.estudianteId) && f.confirmacion === CONFIRMACION_PENDIENTE) {
+      return { ...f, confirmacion: CONFIRMACION_CONFIRMADA, confirmadoPor: yo, confirmadoEn: ahora };
+    }
+    return f;
+  });
+  await escribirPestana(pestanaAsistencia(cicloId), COLUMNAS_ASISTENCIA, actualizadas);
+  return { fecha, confirmadas: confirmados.size, denegadas: decisiones.length - confirmados.size };
 }

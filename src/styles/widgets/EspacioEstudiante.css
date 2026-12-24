@@ -372,12 +372,12 @@
   border: 1.5px solid #cbd5e1;
   box-sizing: border-box;
 }
-.widget-espacio-estudiante-sesion-pasada {
-  background: #cbd5e1;
-}
-.widget-espacio-estudiante-sesion-hoy {
-  border-color: #2563eb;
-}
+.widget-espacio-estudiante-sesion-asistencia { background: #16a34a; border-color: #16a34a; }
+.widget-espacio-estudiante-sesion-retardo { background: #f59e0b; border-color: #f59e0b; }
+.widget-espacio-estudiante-sesion-falta,
+.widget-espacio-estudiante-sesion-denegada { background: #dc2626; border-color: #dc2626; }
+.widget-espacio-estudiante-sesion-pendiente { border-color: #2563eb; border-style: dashed; }
+.widget-espacio-estudiante-sesion-hoy { border-color: #2563eb; }
 .widget-espacio-estudiante-sesiones-faltas {
   margin-left: 6px;
   font-size: 11px;
@@ -416,5 +416,13 @@
   color: #b45309;
 }
 .widget-espacio-estudiante-ventana-cerrado {
+  color: #b91c1c;
+}
+.widget-espacio-estudiante-asistencia-estado {
+  font-size: 12.5px;
+  color: #1d4ed8;
+}
+.widget-espacio-estudiante-asistencia-error {
+  font-size: 12px;
   color: #b91c1c;
 }
